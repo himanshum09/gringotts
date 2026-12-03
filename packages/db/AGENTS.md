@@ -7,9 +7,9 @@ The `@fin-folio/db` package is the **single source of truth for all database con
 It owns:
 
 - **Drizzle ORM schemas** — TypeScript definitions of every table, organised by domain
-- **Drizzle Kit config** — CLI config for generating and running migrations
+- **Drizzle Kit config** — CLI config for generating and running migrations directly from `src/schemas/`
 - **DB client factory** — `createDb()` creates the typed Drizzle client + `pg.Pool`
-- **NestJS `DbModule`** — global NestJS module providing the DB client via DI
+- **NestJS `DbModule`** — global NestJS module providing the DB client via DI (`@fin-folio/db/nestjs`)
 - **Branded ID types** — type-safe wrappers around raw `string` entity IDs
 
 Consumers (`apps/core`, future services) import from this package. They never define schemas or create pools themselves.
@@ -20,28 +20,40 @@ Consumers (`apps/core`, future services) import from this package. They never de
 
 ```
 packages/db/
-├── drizzle.config.ts        # Drizzle Kit CLI config (reads from dist/, not src/)
-├── drizzle/                 # Generated migration SQL files (git-tracked)
-├── src/
-│   ├── index.ts             # Main entry point — re-exports everything public
-│   ├── client.ts            # createDb() factory — Drizzle client + pg.Pool
-│   ├── types.ts             # Branded ID types (UserId, AccountId, etc.)
-│   ├── utils/
-│   │   ├── uuidv7.ts        # UUIDv7 generator used as $defaultFn in schemas
-│   │   └── generate-unique-string.ts
-│   ├── nestjs/              # NestJS integration (exported via ./nestjs subpath)
-│   │   ├── db.module.ts     # DbModule — global NestJS module
-│   │   ├── tokens.ts        # DB and DB_POOL injection tokens
-│   │   └── index.ts         # Barrel: DbModule, DB token, DbModuleConfig
-│   └── schemas/
-│       ├── index.ts         # Re-exports all domain schemas + relations
-│       └── identity/        # Auth domain: user_identities, sessions
-│           ├── user-identity.ts
-│           ├── session.ts
-│           ├── relations.ts
-│           └── index.ts
-├── tsconfig.json            # TypeScript config (extends @fin-folio/tsconfig/node.json)
-└── tsconfig.build.json      # Redundant now — tsconfig.json already emits declarations
+├── .env.example             # Env template — copied to .env by `pnpm setup`
+├── drizzle.config.ts        # Drizzle Kit CLI config (reads ./src/schemas/index.ts directly)
+├── drizzle/                 # Generated migration SQL files + snapshots (git-tracked)
+├── eslint.config.mjs        # ESLint 9 flat config (extends @fin-folio/eslint-config/node)
+├── tsup.config.ts           # Dual CJS/ESM + .d.ts bundler config (tsup)
+├── tsconfig.json            # TypeScript config for IDE & `tsc --noEmit`
+├── tsconfig.build.json      # Legacy tsc build config (superseded by tsup)
+└── src/
+    ├── index.ts             # Main entry point — re-exports client, schemas, and branded types
+    ├── client.ts            # createDb() factory — Drizzle client + pg.Pool
+    ├── types.ts             # Branded ID types (UserId, FinancialAccountId, TransactionId, etc.)
+    ├── utils/
+    │   ├── uuidv7.ts        # UUIDv7 generator used as $defaultFn in schemas
+    │   └── generate-unique-string.ts
+    ├── nestjs/              # NestJS integration (exported via ./nestjs subpath)
+    │   ├── db.module.ts     # DbModule — global NestJS module
+    │   ├── tokens.ts        # DB and DB_POOL injection tokens
+    │   └── index.ts         # Barrel: DbModule, DB, DB_POOL, DbModuleConfig
+    └── schemas/
+        ├── index.ts         # Re-exports all domain schemas + relations
+        ├── identity/        # Auth & session domain
+        │   ├── enums.ts
+        │   ├── user-identity.ts
+        │   ├── user-auth-account.ts
+        │   ├── session.ts
+        │   ├── relations.ts
+        │   └── index.ts
+        └── finance/         # Accounts, categories & transactions domain
+            ├── enums.ts
+            ├── financial-account.ts
+            ├── transaction-category.ts
+            ├── transaction.ts
+            ├── relations.ts
+            └── index.ts
 ```
 
 ---
@@ -52,83 +64,95 @@ Schemas are organised into domain subdirectories under `src/schemas/`. Each doma
 
 | File           | Purpose                                      |
 | -------------- | -------------------------------------------- |
+| `enums.ts`     | PostgreSQL `pgEnum()` definitions (optional) |
 | `<entity>.ts`  | Table definition + inferred TypeScript types |
 | `relations.ts` | Drizzle `relations()` for this domain        |
-| `index.ts`     | Barrel — re-exports tables, types, relations |
+| `index.ts`     | Barrel — re-exports enums, tables, relations |
 
 ### Current domains
 
-| Domain      | Tables                        |
-| ----------- | ----------------------------- |
-| `identity/` | `user_identities`, `sessions` |
+| Domain      | Tables                                                         |
+| ----------- | -------------------------------------------------------------- |
+| `identity/` | `user_identities`, `user_auth_accounts`, `sessions`            |
+| `finance/`  | `financial_accounts`, `transaction_categories`, `transactions` |
 
 ### Adding a new domain
 
 1. Create `src/schemas/<domain>/` directory
-2. Add table files, `relations.ts`, and `index.ts`
+2. Add table files, `enums.ts` (if needed), `relations.ts`, and `index.ts` (use extensionless relative imports so both `tsup` and `drizzle-kit` resolve TypeScript sources directly)
 3. Re-export from `src/schemas/index.ts`
+4. Add corresponding branded ID types in `src/types.ts`
 
-Example — adding a `banking` domain:
+Example — adding a `budgets` domain:
 
 ```ts
-// src/schemas/banking/account.ts
-import { numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { userIdentity } from '../identity/user-identity.js';
-import { uuidv7 } from '../../utils/uuidv7.js';
+// src/schemas/budgets/budget.ts
+import { index, numeric, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { uuidv7 } from '../../utils/uuidv7';
+import { userIdentity } from '../identity/user-identity';
 
-export const account = pgTable('accounts', {
-  id: uuid('id')
-    .primaryKey()
-    .$defaultFn(() => uuidv7()),
-  userIdentityId: uuid('user_identity_id')
-    .notNull()
-    .references(() => userIdentity.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-  name: text('name').notNull(),
-  balance: numeric('balance', { precision: 18, scale: 2 }).notNull().default('0'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const budget = pgTable(
+  'budgets',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    userIdentityId: uuid('user_identity_id')
+      .references(() => userIdentity.id, { onDelete: 'cascade', onUpdate: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    limitAmount: numeric('limit_amount', { precision: 18, scale: 2 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  table => [index('idx_budgets_user_identity_id').on(table.userIdentityId)],
+);
 
-export type Account = typeof account.$inferSelect;
-export type NewAccount = typeof account.$inferInsert;
+export type Budget = typeof budget.$inferSelect;
+export type NewBudget = typeof budget.$inferInsert;
 ```
 
 ```ts
-// src/schemas/banking/relations.ts
+// src/schemas/budgets/relations.ts
 import { relations } from 'drizzle-orm';
-import { userIdentity } from '../identity/user-identity.js';
-import { account } from './account.js';
+import { userIdentity } from '../identity/user-identity';
+import { budget } from './budget';
 
-export const accountRelations = relations(account, ({ one }) => ({
+export const budgetRelations = relations(budget, ({ one }) => ({
   userIdentity: one(userIdentity, {
-    fields: [account.userIdentityId],
+    fields: [budget.userIdentityId],
     references: [userIdentity.id],
   }),
 }));
 ```
 
 ```ts
-// src/schemas/banking/index.ts
-export * from './account.js';
-export * from './relations.js';
+// src/schemas/budgets/index.ts
+export * from './budget';
+export * from './relations';
 ```
 
 ```ts
 // src/schemas/index.ts — add the new domain
-export * from './identity/index.js';
-export * from './banking/index.js'; // ← add this
+export * from './budgets/index';
+export * from './finance/index';
+export * from './identity/index';
 ```
 
 ### Schema design rules
 
 - All primary keys: `uuid` using `uuidv7()` as `$defaultFn`
-- All timestamps: `withTimezone: true`
+- All timestamps: `withTimezone: true` (use `.$onUpdate(() => new Date())` on `updatedAt`)
 - Column names: `snake_case` in DB, `camelCase` in TypeScript
+- Internal imports: extensionless relative paths (no `.js` suffix)
 - FK references: always specify `onDelete` and `onUpdate` actions explicitly
   - Ownership FK (child owned by parent): `{ onDelete: 'cascade', onUpdate: 'cascade' }`
-  - Optional/soft reference: `{ onDelete: 'set null' }`
+  - Optional/soft reference: `{ onDelete: 'set null', onUpdate: 'cascade' }`
 - Indexes: add `index()` on every FK column and frequently-filtered columns
-- Use `uniqueIndex('constraint_name').on(table.col)` for named unique constraints
+- Use `uniqueIndex('constraint_name').on(table.col)` for named unique constraints (with `.where(sql`...`)` when partial uniqueness is needed)
 
 ---
 
@@ -195,6 +219,9 @@ await pool.end();
 
 Prevent passing the wrong ID type at compile time:
 
+- **Identity**: `UserId` (`toUserId`), `UserAuthAccountId` (`toUserAuthAccountId`), `SessionId` (`toSessionId`)
+- **Finance**: `FinancialAccountId` (`toFinancialAccountId`), `TransactionCategoryId` (`toTransactionCategoryId`), `TransactionId` (`toTransactionId`)
+
 ```ts
 import { toUserId, type UserId } from '@fin-folio/db';
 
@@ -210,13 +237,12 @@ Use `to*` converters only at system boundaries — HTTP request params, external
 
 ## Migration workflow
 
-> `db:generate` and `db:migrate` automatically run `pnpm build` first because `drizzle.config.ts`
-> points at `dist/` (compiled output), not `src/`. This ensures drizzle-kit always reads the
-> latest schema.
+> `drizzle.config.ts` points directly at `./src/schemas/index.ts`, so `db:generate` and `db:migrate`
+> read TypeScript schema definitions directly without requiring a `tsup` build first.
 
 ### Generating a migration
 
-Always pass `--name` to give the migration a meaningful filename instead of the random default:
+Always pass a descriptive name to give the migration a meaningful filename instead of the random default:
 
 ```bash
 pnpm run db:generate <name>
@@ -225,7 +251,7 @@ pnpm run db:generate <name>
 **Examples:**
 
 ```bash
-pnpm run db:generate create_accounts_table
+pnpm run db:generate create_budgets_table
 pnpm run db:generate add_avatar_url_to_users
 pnpm run db:generate add_idx_sessions_expires_at
 pnpm run db:generate drop_legacy_tokens_table
@@ -255,16 +281,16 @@ pnpm --filter @fin-folio/db run db:studio
 pnpm --filter @fin-folio/db run db:push
 ```
 
-`DATABASE_URL` is read from `packages/db/.env` (created by `pnpm run setup` from `.env.example`).
+`DATABASE_URL` is read from `packages/db/.env` (created by `pnpm setup` or `pnpm env:copy` from `.env.example`).
 
 ### What to commit
 
 Always commit these files alongside every schema change:
 
 ```
-packages/db/drizzle/0001_your_migration_name.sql   ← the SQL itself
-packages/db/drizzle/meta/0001_snapshot.json        ← drizzle-kit's state snapshot
-packages/db/drizzle/meta/journal.json              ← migration history index
+packages/db/drizzle/0004_your_migration_name.sql   ← the SQL itself
+packages/db/drizzle/meta/0004_snapshot.json        ← drizzle-kit's state snapshot
+packages/db/drizzle/meta/_journal.json             ← migration history index
 ```
 
 > [!CAUTION]
@@ -276,11 +302,14 @@ packages/db/drizzle/meta/journal.json              ← migration history index
 
 ## Build
 
+`@fin-folio/db` is bundled with `tsup` (`tsup.config.ts`) into dual CJS/ESM outputs (`dist/*.js`, `dist/*.mjs`) and declaration files (`dist/*.d.ts`) for both `.` and `./nestjs` entry points:
+
 ```bash
-pnpm --filter @fin-folio/db build      # compile src/ → dist/
-pnpm --filter @fin-folio/db typecheck  # type-check without emitting
+pnpm --filter @fin-folio/db build      # bundle src/ → dist/ (CJS + ESM + .d.ts)
+pnpm --filter @fin-folio/db dev        # watch mode (tsup --watch)
+pnpm --filter @fin-folio/db typecheck  # type-check without emitting (tsc --noEmit)
 ```
 
-The build must be run before `apps/core` can import `@fin-folio/db/nestjs` — TypeScript resolves
-from the compiled `dist/` output, not the source. Run `pnpm build` from the root to build all
+The build must be run before `apps/core` can import `@fin-folio/db` or `@fin-folio/db/nestjs` —
+consumers resolve from compiled `dist/` exports. Run `pnpm build` from the root to build all
 packages in the correct dependency order.

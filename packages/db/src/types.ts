@@ -5,8 +5,22 @@ export type { Db };
 
 // Branded ID types (avoids raw string confusion)
 export type Brand<T, B> = T & { readonly __brand: B };
+
+// Identity domain IDs
 export type UserId = Brand<string, 'UserId'>;
+export type UserAuthAccountId = Brand<string, 'UserAuthAccountId'>;
 export type SessionId = Brand<string, 'SessionId'>;
 
 export const toUserId = (id: string): UserId => id as UserId;
+export const toUserAuthAccountId = (id: string): UserAuthAccountId => id as UserAuthAccountId;
 export const toSessionId = (id: string): SessionId => id as SessionId;
+
+// Finance domain IDs
+export type FinancialAccountId = Brand<string, 'FinancialAccountId'>;
+export type TransactionCategoryId = Brand<string, 'TransactionCategoryId'>;
+export type TransactionId = Brand<string, 'TransactionId'>;
+
+export const toFinancialAccountId = (id: string): FinancialAccountId => id as FinancialAccountId;
+export const toTransactionCategoryId = (id: string): TransactionCategoryId =>
+  id as TransactionCategoryId;
+export const toTransactionId = (id: string): TransactionId => id as TransactionId;

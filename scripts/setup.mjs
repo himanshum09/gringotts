@@ -93,9 +93,7 @@ function ensureDockerAvailable() {
   }
 
   if (result.status !== 0) {
-    fail(
-      'Docker is not running or not reachable. Start Docker Desktop and retry.',
-    );
+    fail('Docker is not running or not reachable. Start Docker Desktop and retry.');
   }
 }
 
@@ -105,7 +103,19 @@ function waitForPostgres(timeoutMs = 60_000) {
   while (Date.now() - startedAt < timeoutMs) {
     const result = spawnSync(
       dockerCommand,
-      ['compose', '-f', composeFile, 'exec', '-T', 'postgres', 'pg_isready', '-U', 'finfolio', '-d', 'finfolio'],
+      [
+        'compose',
+        '-f',
+        composeFile,
+        'exec',
+        '-T',
+        'postgres',
+        'pg_isready',
+        '-U',
+        'finfolio',
+        '-d',
+        'finfolio',
+      ],
       { cwd: rootDir, encoding: 'utf8', stdio: 'pipe' },
     );
 
@@ -119,7 +129,6 @@ function waitForPostgres(timeoutMs = 60_000) {
 
   fail('Postgres did not become ready within 60s.');
 }
-
 
 function startInfra() {
   ensureDockerAvailable();
@@ -202,7 +211,9 @@ try {
       setup();
       break;
     default:
-      fail(`Unknown command "${command}". Use one of: setup, infra:start, infra:stop, env:copy, db:migrate`);
+      fail(
+        `Unknown command "${command}". Use one of: setup, infra:start, infra:stop, env:copy, db:generate, db:migrate`,
+      );
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
