@@ -15,6 +15,7 @@
     "env:copy": "node scripts/setup.mjs env:copy",
     "db:generate": "node scripts/setup.mjs db:generate",
     "db:migrate": "node scripts/setup.mjs db:migrate",
+    "db:seed": "node scripts/setup.mjs db:seed",
     "setup": "node scripts/setup.mjs"
   },
   "author": "Himanshu",

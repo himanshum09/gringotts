@@ -159,6 +159,12 @@ function runMigrations() {
   console.log('  Migrations complete');
 }
 
+function seedDatabase() {
+  console.log('  Seeding system data...');
+  run(pnpmCommand, ['--filter', '@fin-folio/db', 'run', 'db:seed']);
+  console.log('  Seed complete');
+}
+
 function generateMigration(name) {
   const args = ['--filter', '@fin-folio/db', 'exec', 'drizzle-kit', 'generate'];
   if (name) {
@@ -180,6 +186,9 @@ function setup() {
 
   console.log('\n── Step 3: Run migrations');
   runMigrations();
+
+  console.log('\n── Step 4: Seed default data');
+  seedDatabase();
 
   console.log('\n✓ Setup complete! Run: pnpm dev\n');
 }
@@ -207,12 +216,15 @@ try {
     case 'db:migrate':
       runMigrations();
       break;
+    case 'db:seed':
+      seedDatabase();
+      break;
     case 'setup':
       setup();
       break;
     default:
       fail(
-        `Unknown command "${command}". Use one of: setup, infra:start, infra:stop, env:copy, db:generate, db:migrate`,
+        `Unknown command "${command}". Use one of: setup, infra:start, infra:stop, env:copy, db:generate, db:migrate, db:seed`,
       );
   }
 } catch (error) {

@@ -1,0 +1,5 @@
+ALTER TABLE "transactions" ADD COLUMN "transfer_transaction_id" uuid;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_transfer_transaction_id_transactions_id_fk" FOREIGN KEY ("transfer_transaction_id") REFERENCES "public"."transactions"("id") ON DELETE set null ON UPDATE cascade;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_transactions_transfer_transaction_id" ON "transactions" USING btree ("transfer_transaction_id") WHERE "transactions"."transfer_transaction_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "chk_transactions_transfer_not_self" CHECK ("transactions"."transfer_transaction_id" IS NULL OR "transactions"."transfer_transaction_id" <> "transactions"."id");--> statement-breakpoint
+ALTER TABLE "transaction_categories" ADD CONSTRAINT "chk_transaction_categories_system_ownership" CHECK (("transaction_categories"."is_system" = true AND "transaction_categories"."user_identity_id" IS NULL) OR ("transaction_categories"."is_system" = false AND "transaction_categories"."user_identity_id" IS NOT NULL));

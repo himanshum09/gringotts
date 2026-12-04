@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  check,
   date,
   index,
   numeric,
@@ -8,6 +9,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { uuidv7 } from '../../utils/uuidv7';
 import { userIdentity } from '../identity/user-identity';
@@ -37,6 +39,10 @@ export const transaction = pgTable(
       onUpdate: 'cascade',
       onDelete: 'set null',
     }), // null = uncategorized; set null on category delete keeps transaction intact
+    transferTransactionId: uuid('transfer_transaction_id').references(
+      (): AnyPgColumn => transaction.id,
+      { onUpdate: 'cascade', onDelete: 'set null' },
+    ), // null = normal transaction; set = other leg of an own-account transfer (both legs point to each other)
     amount: numeric('amount', { precision: 18, scale: 2 }).notNull(), // always positive — direction captured by type
     currency: text('currency').notNull(), // ISO 4217 — may differ from account currency (foreign transactions)
     type: transactionTypeEnum('type').notNull(),
@@ -63,6 +69,15 @@ export const transaction = pgTable(
     uniqueIndex('uq_transactions_account_reference_id')
       .on(table.financialAccountId, table.referenceId)
       .where(sql`${table.referenceId} IS NOT NULL`),
+    // Each transaction can be the counterpart of at most one other (1:1 pairing)
+    uniqueIndex('uq_transactions_transfer_transaction_id')
+      .on(table.transferTransactionId)
+      .where(sql`${table.transferTransactionId} IS NOT NULL`),
+    // A transaction cannot be its own transfer counterpart
+    check(
+      'chk_transactions_transfer_not_self',
+      sql`${table.transferTransactionId} IS NULL OR ${table.transferTransactionId} <> ${table.id}`,
+    ),
   ],
 );
 

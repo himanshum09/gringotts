@@ -44,4 +44,10 @@ export const transactionRelations = relations(transaction, ({ one }) => ({
     fields: [transaction.categoryId],
     references: [transactionCategory.id],
   }),
+  // The other leg of an own-account transfer (null for normal transactions)
+  transferCounterpart: one(transaction, {
+    fields: [transaction.transferTransactionId],
+    references: [transaction.id],
+    relationName: 'transferPair',
+  }),
 }));

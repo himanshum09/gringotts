@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   index,
   pgTable,
   text,
@@ -47,6 +48,11 @@ export const transactionCategory = pgTable(
     uniqueIndex('uq_transaction_categories_user_name')
       .on(table.userIdentityId, table.name)
       .where(sql`${table.userIdentityId} IS NOT NULL`),
+    // Ownership invariant: system categories have no owner; user categories always have one
+    check(
+      'chk_transaction_categories_system_ownership',
+      sql`(${table.isSystem} = true AND ${table.userIdentityId} IS NULL) OR (${table.isSystem} = false AND ${table.userIdentityId} IS NOT NULL)`,
+    ),
   ],
 );
 

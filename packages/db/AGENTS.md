@@ -38,6 +38,10 @@ packages/db/
     │   ├── db.module.ts     # DbModule — global NestJS module
     │   ├── tokens.ts        # DB and DB_POOL injection tokens
     │   └── index.ts         # Barrel: DbModule, DB, DB_POOL, DbModuleConfig
+    ├── seed/                # Idempotent system data seeders
+    │   ├── system-categories.ts # Default system transaction_categories tree + seeder
+    │   ├── cli.ts           # Standalone CLI entry point for `pnpm db:seed`
+    │   └── index.ts         # Barrel re-exported from main entry point
     └── schemas/
         ├── index.ts         # Re-exports all domain schemas + relations
         ├── identity/        # Auth & session domain
@@ -273,6 +277,10 @@ pnpm run db:generate drop_legacy_tokens_table
 # Apply pending migrations to local DB:
 pnpm run db:migrate                          # from monorepo root
 pnpm --filter @fin-folio/db run db:migrate   # equivalent, from anywhere
+
+# Seed default system categories (idempotent):
+pnpm run db:seed                             # from monorepo root
+pnpm --filter @fin-folio/db run db:seed      # equivalent, from anywhere
 
 # Inspect DB visually:
 pnpm --filter @fin-folio/db run db:studio

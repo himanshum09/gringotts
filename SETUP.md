@@ -29,6 +29,7 @@ This single command:
 1. Copies `.env.example` → `.env.local` / `.env` for each app and package (skips existing files)
 2. Starts the Docker Postgres container
 3. Runs all pending database migrations
+4. Seeds default system transaction categories (idempotent)
 
 After it completes, you're ready to start developing.
 
@@ -138,8 +139,9 @@ pnpm --filter @fin-folio/db db:studio
 pnpm run infra:start
 pnpm run infra:stop
 
-# Run migrations without full setup
+# Run migrations or seed data without full setup
 pnpm run db:migrate
+pnpm run db:seed
 ```
 
 ---

@@ -19,12 +19,13 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
+    "db:seed": "tsup src/seed/cli.ts --no-config --out-dir dist/seed --format cjs --target node20 --external pg --external drizzle-orm --external uuidv7 --silent && node dist/seed/cli.js",
     "db:studio": "drizzle-kit studio",
     "build": "tsup",
     "dev": "tsup --watch",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "echo 'No tests yet'"
+    "test": "tsc --outDir dist/.test --declaration false --declarationMap false --incremental false && node --test \"dist/.test/**/__tests__/*.spec.js\""
   },
   "dependencies": {
     "drizzle-orm": "^0.44.0",
