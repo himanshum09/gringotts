@@ -1,5 +1,13 @@
 # Fin-Folio Monorepo
 
+## Session Continuity (read first)
+
+This repo keeps its own memory so any fresh session can continue without chat history:
+
+- **Start of every session**: read [docs/PROGRESS.md](./docs/PROGRESS.md) (current state, milestones, next steps). Read [docs/DECISIONS.md](./docs/DECISIONS.md) before touching domain logic (money, balances, categories, transfers, auth). Do not re-scan the whole repo to learn the state.
+- **Before finishing any change**: update `docs/PROGRESS.md` (status, milestone checkboxes, change log entry with date) and, if a domain/architecture choice was made or changed, add a dated entry to `docs/DECISIONS.md`. Also update the relevant package/app `AGENTS.md` when its structure or commands change.
+- Keep both docs short and factual; prefer editing existing entries over appending prose.
+
 ## Project Overview
 
 Fin-Folio is a TypeScript monorepo containing a NestJS backend API and a React frontend application, managed with pnpm workspaces and Turborepo.
@@ -50,7 +58,7 @@ pnpm typecheck         # Type-check all packages and apps
 pnpm test              # Run tests across all packages and apps
 
 # Setup (first time or fresh clone)
-pnpm setup             # Copy env files + start Docker + run migrations
+pnpm setup             # Copy env files + start Docker + run migrations + seed defaults
 
 # Infrastructure
 pnpm run infra:start    # Start Docker Postgres container
@@ -58,6 +66,7 @@ pnpm infra:stop        # Stop Docker Postgres container
 
 # Database
 pnpm db:migrate        # Apply pending Drizzle migrations
+pnpm db:seed           # Seed default system categories (idempotent)
 pnpm env:copy          # Copy .env.example files only (no docker/migrations)
 ```
 
@@ -88,6 +97,7 @@ pnpm run preview       # Preview production build locally
 ```bash
 pnpm run db:generate <name>                              # Generate migration from schema changes
 pnpm run db:migrate                            # Apply pending migrations
+pnpm run db:seed                               # Seed default system categories (idempotent)
 pnpm --filter @fin-folio/db run db:studio      # Open Drizzle Studio browser UI
 ```
 
@@ -149,7 +159,7 @@ Pre-commit runs automatically via Husky + lint-staged:
 
 ### Database Conventions
 
-- All schemas live in `packages/db/src/schemas/` organised by domain subdirectory (e.g. `identity/`, `banking/`)
+- All schemas live in `packages/db/src/schemas/` organised by domain subdirectory (e.g. `identity/`, `finance/`)
 - Each schema domain has its own `index.ts` and `relations.ts`
 - Migrations are **never** run on NestJS app startup — always run explicitly via `pnpm db:migrate`
 - Always commit generated migration SQL files (`packages/db/drizzle/`) alongside schema changes
