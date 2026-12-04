@@ -19,7 +19,7 @@ fin-folio/
 ├── scripts/
 │   └── setup.mjs          # One-command local dev setup (infra + migrations)
 ├── services/              # Future microservices
-├── docker-compose.yml     # Local PostgreSQL container (port 5433)
+├── docker-compose.yml     # Local PostgreSQL container (port 5432)
 ├── turbo.json             # Turborepo task pipeline
 └── pnpm-workspace.yaml
 ```

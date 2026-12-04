@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: finfolio
       POSTGRES_DB: finfolio
     ports:
-      - '5433:5432' # host:container — avoids conflict with any local postgres on 5432
+      - '5432:5432'
     volumes:
       - fin-folio-db-data:/var/lib/postgresql/data
     healthcheck:

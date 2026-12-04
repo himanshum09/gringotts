@@ -47,7 +47,7 @@ Local development values live in `apps/core/.env.local` (gitignored, created by 
 ```env
 NODE_ENV=development
 PORT=3000
-DATABASE_URL=postgresql://finfolio:finfolio@localhost:5433/finfolio
+DATABASE_URL=postgresql://finfolio:finfolio@localhost:5432/finfolio
 LOG_LEVEL=debug
 ```
 

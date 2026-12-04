@@ -38,9 +38,7 @@ After it completes, you're ready to start developing.
 
 | Service        | Port   | Details                                                |
 | -------------- | ------ | ------------------------------------------------------ |
-| **PostgreSQL** | `5433` | User: `finfolio`, Password: `finfolio`, DB: `finfolio` |
-
-> Port **5433** (not 5432) is used intentionally so fin-folio never conflicts with any other local PostgreSQL instance.
+| **PostgreSQL** | `5432` | User: `finfolio`, Password: `finfolio`, DB: `finfolio` |
 
 ---
 
@@ -66,7 +64,7 @@ Created automatically by `pnpm run setup` from `.env.example`. Key variables:
 ```env
 NODE_ENV=development
 PORT=3000
-DATABASE_URL=postgresql://finfolio:finfolio@localhost:5433/finfolio
+DATABASE_URL=postgresql://finfolio:finfolio@localhost:5432/finfolio
 LOG_LEVEL=debug
 ```
 
@@ -75,7 +73,7 @@ LOG_LEVEL=debug
 Created automatically by `pnpm run setup` from `.env.example`. Used by drizzle-kit CLI commands:
 
 ```env
-DATABASE_URL=postgresql://finfolio:finfolio@localhost:5433/finfolio
+DATABASE_URL=postgresql://finfolio:finfolio@localhost:5432/finfolio
 ```
 
 ---
@@ -153,7 +151,7 @@ pnpm run db:migrate
 | Field    | Value       |
 | -------- | ----------- |
 | Host     | `localhost` |
-| Port     | `5433`      |
+| Port     | `5432`      |
 | Database | `finfolio`  |
 | User     | `finfolio`  |
 | Password | `finfolio`  |
@@ -180,7 +178,7 @@ pnpm run setup                   # re-creates containers, re-runs migrations
 | Issue                                       | Fix                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | `Docker CLI not found`                      | Start Docker Desktop and ensure `docker` is on your PATH                        |
-| `connection refused` on port 5433           | Run `pnpm run infra:start` — the Postgres container is not running              |
+| `connection refused` on port 5432           | Run `pnpm run infra:start` — the Postgres container is not running              |
 | `DATABASE_URL` not set                      | Run `pnpm run env:copy` to create missing env files                             |
 | Type errors after schema change             | Run `pnpm --filter @fin-folio/db build` then restart your IDE's TS server       |
 | `Cannot find module '@fin-folio/db/nestjs'` | Run `pnpm --filter @fin-folio/db build` (dist/ must exist before type-checking) |
