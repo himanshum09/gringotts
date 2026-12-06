@@ -74,6 +74,10 @@ Implemented in `apps/core/src/accounts/` (`AccountsController` → `AccountsServ
 - **Soft-Archiving (`DELETE /api/accounts/:id`) & Ownership Isolation**:
   - Deleting an account does **not** run SQL `DELETE` (which would wipe out its transaction history). Instead, `AccountsRepository.archiveByIdAndUser` sets `isActive = false`, hiding it from default lists and Net Worth totals while preserving history.
   - Every query includes `AND user_identity_id = currentUser.id`. If User B requests User A's account ID, we return `404 Not Found` (not `403 Forbidden`) so attackers can't even probe whether an account ID exists.
+- **Tree Building, System Row Protection (`403` vs `404`) & Cycle Detection (`CategoriesModule`)**:
+  - **Flat rows → Nested tree in $O(n)$**: Postgres stores categories as flat rows with a self-referencing `parent_category_id` column. In `CategoriesService.list`, we place every row in a `Map<id, node>` and link each child to its parent's `children` array in one linear pass (if a parent isn't in the filtered result, e.g. `scope=user` under a system parent, we promote the node to a root so nothing disappears).
+  - **`403 Forbidden` vs `404 Not Found` for shared vs private rows**: System categories (`isSystem = true`) are intentionally visible to everyone, so if a user tries to `PATCH` or `DELETE` one, we return `403 Forbidden` ("you can see it, but you're not allowed to change it"). By contrast, another user's private category returns `404 Not Found` so we never leak that it exists.
+  - **Multi-hop cycle detection on self-referencing tables**: A database foreign key alone cannot stop `A → B → C → A`. Before saving a new `parentCategoryId` on `PATCH`, `CategoriesService` walks up the ancestor chain of the proposed parent — if it encounters the category's own `id`, it rejects the update with `400 Bad Request`.
 
 ## 7. Interview Q&A
 

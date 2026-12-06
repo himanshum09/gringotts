@@ -21,6 +21,7 @@
 - Enforced by CHECK `chk_transaction_categories_system_ownership`. Names unique per namespace (partial unique indexes).
 - Subcategories via self-FK `parent_category_id` (`set null` on parent delete).
 - System categories are seeded idempotently (`pnpm db:seed`); API must never allow mutating/deleting `isSystem` rows.
+- **API behavior (2026-12-06)**: `/api/categories` (guarded by `SessionAuthGuard`) exposes `GET /` (`?view=tree|flat&scope=all|system|user`, default `tree` + `all`; orphans whose parent is outside the filtered scope are promoted to roots), `GET /:id`, `POST /` (`201`, creates user category; `parentCategoryId` may reference a system or user-owned category), `PATCH /:id` (`200`, `.strict()`, blocks self-parent and multi-hop circular hierarchies with `400`), and `DELETE /:id` (`204`, relies on DB `ON DELETE SET NULL` to promote children to roots). Attempting to `PATCH` or `DELETE` a system category returns `403 Forbidden`; accessing another user's private category returns `404 Not Found`; duplicate user category names return `409 Conflict`.
 
 ### Transfers (2026-12-04)
 
