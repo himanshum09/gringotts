@@ -59,7 +59,23 @@ Implemented in `apps/core/src/auth/`:
   - `fn` is a callback function you pass in; it receives `tx` (a `DbExecutor`, meaning an active database transaction handle) and returns a `Promise<T>` (an async result of type `T`).
   - The outer `: Promise<T>` means `transaction(...)` itself returns a Promise resolving to that exact same type `T` — so TypeScript knows the return type without you repeating it, and if any step inside `fn` throws an error, Postgres rolls back all changes automatically.
 
-## 6. Interview Q&A
+## 6. Domain API Design (`AccountsModule`)
+
+Implemented in `apps/core/src/accounts/` (`AccountsController` → `AccountsService` → `AccountsRepository`):
+
+- **Static Routes Before Dynamic Params (`GET /summary` before `GET /:id`)**:
+  - NestJS (and Express underneath) matches routes top-to-bottom in the order they are written in `AccountsController`.
+  - If `@Get(':id')` appeared above `@Get('summary')`, a request to `GET /api/accounts/summary` would be treated as `id = "summary"` and fail UUID validation (`400`)! Always declare fixed paths like `@Get('summary')` **before** wildcard parameter paths like `@Get(':id')`.
+- **Exact Money Math with `BigInt` Cents (`accounts.money.ts`)**:
+  - Regular JavaScript `number` uses binary floating-point math, where `0.1 + 0.2 === 0.30000000000000004` — unacceptable for bank balances.
+  - Because our Postgres `numeric(18, 2)` columns come back from Drizzle as exact strings (like `"1250.50"`), `parseDecimalToCents` converts them into whole-number cents stored in a `BigInt` (`125050n`), adds/subtracts with zero rounding error, and `formatCentsToDecimal` formats the result back to `"1250.50"`.
+- **Strict Partial Updates (`updateAccountSchema` with `.strict()`)**:
+  - On `PATCH /api/accounts/:id`, we only allow editing metadata (`name`, `institutionName`, `creditLimit`, `isActive`). Adding `.strict()` to the Zod schema causes `ZodValidationPipe` to reject unknown keys (like `balance`, `type`, or `currency`) with `400 Bad Request` instead of silently ignoring them — protecting ledger integrity so balances only change through real transactions.
+- **Soft-Archiving (`DELETE /api/accounts/:id`) & Ownership Isolation**:
+  - Deleting an account does **not** run SQL `DELETE` (which would wipe out its transaction history). Instead, `AccountsRepository.archiveByIdAndUser` sets `isActive = false`, hiding it from default lists and Net Worth totals while preserving history.
+  - Every query includes `AND user_identity_id = currentUser.id`. If User B requests User A's account ID, we return `404 Not Found` (not `403 Forbidden`) so attackers can't even probe whether an account ID exists.
+
+## 7. Interview Q&A
 
 - **Why use Dependency Injection in NestJS?**
   Decouples classes from concrete dependencies, makes unit testing trivial (swap `DB` or services with mocks via `Test.createTestingModule`), and centralizes lifecycle management (singletons, shutdown hooks).
@@ -80,3 +96,7 @@ Implemented in `apps/core/src/auth/`:
   Node's `AsyncLocalStorage` binds a store reference to the current async execution tree (`Promise` continuations, timers, DB callbacks) started in `ClsMiddleware`, so concurrent requests never overwrite each other's `user` or `requestId`.
 - **Why use the Repository Pattern in NestJS instead of querying Drizzle directly inside services?**
   Separates business rules (hashing, expiry math, conflict handling) from SQL/ORM mechanics, makes service unit tests clean (mock `authRepository.findSessionWithUser` instead of mocking fluent `.select().from().innerJoin().where().limit()` chains), and keeps transaction composition clean via an optional `executor: DbExecutor = this.db` parameter.
+- **Why avoid JavaScript `number` for financial calculations, and how do you handle money safely in Node/TypeScript?**
+  JS `number` is IEEE-754 double-precision float, which cannot represent base-10 fractions like `0.1` or `0.2` accurately and loses integer precision above `2^53 - 1` (`Number.MAX_SAFE_INTEGER`). Store money as `NUMERIC(18, 2)` in Postgres, transport it as strings in JSON, and compute sums in integer minor units (cents) using `BigInt` (or a decimal library like `decimal.js`).
+- **Why return `404 Not Found` instead of `403 Forbidden` when User B requests User A's private resource by ID?**
+  Returning `403` confirms to an attacker that the resource ID exists in the database (an IDOR / resource-enumeration leak). Returning `404` makes "doesn't exist" and "belongs to someone else" indistinguishable.

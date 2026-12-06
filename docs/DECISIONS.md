@@ -29,6 +29,14 @@
 - Income/expense analytics **must exclude** rows where `transfer_transaction_id IS NOT NULL`.
 - DB does **not** enforce reciprocity (A→B implies B→A) or same-user/currency; the service layer must.
 
+### Financial Accounts & Net Worth (2026-12-06)
+
+- **Endpoints** (`/api/accounts`, all guarded by `SessionAuthGuard`): `GET /` (list user's active accounts; optional `?includeInactive=true&type=...`), `GET /summary` (Assets vs Liabilities / Net Worth summary grouped by currency), `GET /:id`, `POST /` (`201`), `PATCH /:id` (`200`), `DELETE /:id` (`200` soft-archives via `isActive = false` so historical transactions remain intact; can reactivate via `PATCH` `{ isActive: true }`).
+- **Ledger integrity on `PATCH`**: `updateAccountSchema` uses `.strict()` and only permits `name`, `institutionName`, `creditLimit`, and `isActive` — never `balance`, `type`, or `currency` (balances change via transactions).
+- **Credit limit rule**: `creditLimit` must be strictly `> 0` and is only permitted when `type === 'credit_card'`.
+- **Net Worth calculation**: Active accounts are grouped by `currency` (never summing across currencies) and aggregated using exact integer-cent `BigInt` math (`accounts.money.ts`) to avoid JS floating-point drift. Assets = `savings_account`, `current_account`, `wallet`, `investment`; Liabilities = `credit_card`, `loan` (stored negative when owed, reported as positive `totalLiabilities = sum(-balance)` so `netWorth = totalAssets - totalLiabilities`).
+- **Ownership isolation**: All single-account lookups/mutations filter by both `id` and `userIdentityId` and return `404 Not Found` when unmatched (never revealing another user's account ID).
+
 ## Auth & sessions (2026-12-06)
 
 - **Endpoints** (`/api/auth`): `POST /register` (`201`, creates `user_identities` + `credentials` `user_auth_accounts` + `sessions` atomically in `db.transaction`, `409` on duplicate normalized email), `POST /login` (`200`, generic `401` for unknown email/wrong password/inactive user to prevent enumeration), `POST /logout` (`204 No Content`, idempotent — revokes session if cookie is valid and clears cookie), `GET /me` (`200`, guarded by `SessionAuthGuard`, returns sanitized user).

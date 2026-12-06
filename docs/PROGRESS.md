@@ -7,13 +7,13 @@ _Last updated: 2026-12-06_
 
 ## Status by workspace
 
-| Workspace                  | Status      | Notes                                                                                                                                      |
-| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/db`              | Ready       | Identity + finance schemas, migrations 0000–0005 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports          |
-| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                            |
-| `apps/core`                | In progress | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule` (register/login/logout/me, `SessionAuthGuard`), e2e passing |
-| `apps/web-app`             | Placeholder | React 19 + Vite 7 rendering `<h1>`. No router/API client/UI                                                                                |
-| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                             |
+| Workspace                  | Status      | Notes                                                                                                                                                        |
+| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/db`              | Ready       | Identity + finance schemas, migrations 0000–0005 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports                            |
+| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                                              |
+| `apps/core`                | In progress | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule`, `AccountsModule` (CRUD, soft-archive, Net Worth summary), unit + e2e passing |
+| `apps/web-app`             | Placeholder | React 19 + Vite 7 rendering `<h1>`. No router/API client/UI                                                                                                  |
+| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                                               |
 
 ## Database (`packages/db`)
 
@@ -32,21 +32,28 @@ _Last updated: 2026-12-06_
 - [x] System categories seed (idempotent)
 - [x] Backend bootstrap in `apps/core`: `cookie-parser`, CORS w/ credentials, Pino `useLogger` (`NestPinoLogger`), shutdown hooks, `/api` prefix (excl. `/health`), `ZodValidationPipe`, `DbModule.forRootAsync`
 - [x] `AuthModule`: `POST /api/auth/register`, `login`, `logout`, `GET /api/auth/me`, HTTP-only signed session cookies, `SessionAuthGuard`, `nestjs-cls` + `@CurrentUser()`, unit + e2e tests
+- [x] `AccountsModule`: CRUD (`GET/POST /api/accounts`, `GET/PATCH/DELETE /api/accounts/:id`), soft-archive via `isActive = false`, multi-currency Assets vs Liabilities / Net Worth summary (`GET /api/accounts/summary`), unit + e2e tests
 
-### Next up (in order)
+### Next up — MVP 1.0 Roadmap (in order)
 
-1. [ ] `AccountsModule` (CRUD, archive via `isActive`, balance summary)
-2. [ ] `CategoriesModule` (system + user tree, protect `isSystem` rows)
-3. [ ] `TransactionsModule` (filters/pagination, CRUD + transfers, atomic balance updates)
-4. [ ] Frontend foundation (router, React Query, fetch wrapper, Vite proxy) → auth → dashboard → ledger → categories
-5. [ ] LLM feature (Tool-Use Finance Copilot or RAG)
+1. [ ] `CategoriesModule` (system + user tree, protect `isSystem` rows)
+2. [ ] `TransactionsModule` (income/expense CRUD, history & filters, paired transfers, atomic balance updates, **monthly income/expense/savings & category-wise summary**)
+3. [ ] `BudgetsModule` — new DB migration (`budgets` table: monthly limit per category/overall) + CRUD & spent-vs-remaining tracking
+4. [ ] `LoansModule` — new DB migration (`loan_details` table linked to `financial_accounts`: principal, interest rate, EMI amount, tenure, next due date) + CRUD & EMI summary
+5. [ ] Frontend (`apps/web-app`) — router, React Query, fetch wrapper, Vite proxy → Auth → Dashboard / Spending / Budgeting / Debt (Loans & EMIs) / Accounts + collapsible left-hand AI Assistant panel
+6. [ ] **AI Milestone 1 — Tool Use (Priority 1)**: `AssistantModule` (`POST /api/assistant/chat`) calling user-scoped backend tools (monthly summary, category expenses, budgets, loans/EMIs, net worth)
+7. [ ] **AI Milestone 2 — RAG (Priority 2)**: switch Docker Postgres to `pgvector/pgvector:pg17`, add document/chunk vector tables, ingestion + chunking + embeddings + similarity search
+8. [ ] **AI Milestone 3 — Combined Assistant (Priority 3)**: unified Tool Use + RAG multi-step assistant with figures, source citations, and guardrails (no unauthorized actions, non-advisory disclaimers)
 
 ### Known gaps / cleanup
 
-- `packages/o11y` has no unit tests yet; `apps/core` unit tests cover health controller, `ZodValidationPipe`, `AuthService`, `SessionAuthGuard`, and `@CurrentUser()`
+- `packages/o11y` has no unit tests yet; `apps/core` unit tests cover health controller, `ZodValidationPipe`, `AuthService`, `SessionAuthGuard`, `@CurrentUser()`, and `AccountsService` / money helpers / Zod schemas
 
 ## Change log (newest first)
 
+- 2026-12-06 — Implemented `AccountsModule` in `apps/core/src/accounts/` (Controller → Service → `AccountsRepository`, Zod validation, soft-archive on `DELETE`, multi-currency `BigInt` Net Worth summary at `GET /api/accounts/summary`, 37 unit tests + 5 e2e tests passing)
+
+- 2026-12-06 — Aligned `PROGRESS.md` roadmap with MVP 1.0 (added `BudgetsModule`, `LoansModule`, Assets/Liabilities Net Worth summary, monthly analytics, and AI Milestones 1–3: Tool Use → RAG w/ `pgvector` → Combined Assistant)
 - 2026-12-06 — Added `sessions.revoked_at` (migration `0005_add_session_revoked_at`, applied locally) for soft-revocation on logout/expiry + future periodic purge & `audit_logs` plan; added beginner-friendly explanation rule to `AGENTS.md`
 - 2026-12-06 — Extracted `AuthRepository` (`apps/core/src/auth/auth.repository.ts`) + shared `DbExecutor` (`apps/core/src/common/db.types.ts`) and established project-wide Repository Pattern rule (no DB queries in services)
 - 2026-12-06 — Applied DB migrations 0000–0004 & verified seed; implemented `AuthModule` in `apps/core` (`register`/`login`/`logout`/`me`, `argon2`, HMAC-signed HTTP-only session cookie, absolute + inactivity expiry, `SessionAuthGuard`, `ClsModule` + `@CurrentUser()`, unit + e2e tests); re-exported Drizzle operators from `@fin-folio/db`

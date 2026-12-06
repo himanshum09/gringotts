@@ -4,6 +4,7 @@ import { O11yModule } from '@fin-folio/o11y/nestjs';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClsModule } from 'nestjs-cls';
+import { AccountsModule } from './accounts/accounts.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -40,6 +41,7 @@ import configuration from './config/configuration';
       ignorePaths: ['/health', '/metrics'],
     }),
     AuthModule,
+    AccountsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
