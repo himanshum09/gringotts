@@ -21,10 +21,12 @@ export const session = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   table => [
     index('idx_sessions_user_identity_id').on(table.userIdentityId),
     index('idx_sessions_expires_at').on(table.expiresAt),
+    index('idx_sessions_revoked_at').on(table.revokedAt),
   ],
 );
 

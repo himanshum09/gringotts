@@ -36,6 +36,13 @@
       "when": 1796378113568,
       "tag": "0004_add_category_ownership_check_and_transfer_pairing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796558799774,
+      "tag": "0005_add_session_revoked_at",
+      "breakpoints": true
     }
   ]
 }

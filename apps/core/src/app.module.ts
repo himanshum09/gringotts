@@ -3,8 +3,10 @@ import type { LogLevel } from '@fin-folio/o11y';
 import { O11yModule } from '@fin-folio/o11y/nestjs';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ClsModule } from 'nestjs-cls';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
 import configuration from './config/configuration';
 
 @Module({
@@ -13,6 +15,12 @@ import configuration from './config/configuration';
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
       load: [configuration],
+    }),
+    ClsModule.forRoot({
+      global: true,
+      middleware: {
+        mount: true,
+      },
     }),
     DbModule.forRootAsync({
       inject: [ConfigService],
@@ -31,6 +39,7 @@ import configuration from './config/configuration';
       },
       ignorePaths: ['/health', '/metrics'],
     }),
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

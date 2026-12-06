@@ -11,14 +11,18 @@ The NestJS backend application for Fin-Folio. Provides the REST API layer, wired
 apps/core/
 ├── src/
 │   ├── main.ts              # Bootstrap — creates NestJS app, sets port
-│   ├── app.module.ts        # Root module — registers all global modules
+│   ├── app.setup.ts         # Shared configureApp() (Pino, cookie-parser, CORS, /api prefix)
+│   ├── app.module.ts        # Root module — registers Config, Cls, Db, O11y, feature modules
 │   ├── app.controller.ts    # Root controller (health check)
 │   ├── app.service.ts       # Root service
+│   ├── auth/                # AuthModule (register/login/logout/me, SessionAuthGuard, @CurrentUser)
+│   ├── common/              # Shared pipes (ZodValidationPipe)
 │   └── config/
 │       ├── configuration.ts # NestJS ConfigModule loader — parses + validates env
 │       └── env.schema.ts    # Zod schema validating all required env variables
 ├── tests/                   # E2E tests
-│   └── app.e2e-spec.ts
+│   ├── app.e2e-spec.ts
+│   └── auth.e2e-spec.ts
 └── .env.example             # Env template — copied to .env.local by `pnpm run setup`
 ```
 
@@ -27,6 +31,7 @@ apps/core/
 | Module         | Source                   | What it provides                                              |
 | -------------- | ------------------------ | ------------------------------------------------------------- |
 | `ConfigModule` | `@nestjs/config`         | Typed config via `ConfigService`, loads `.env.local` / `.env` |
+| `ClsModule`    | `nestjs-cls`             | Global per-request `AsyncLocalStorage` (`ClsService`)         |
 | `DbModule`     | `@fin-folio/db/nestjs`   | Global Drizzle DB client — inject with `@Inject(DB)`          |
 | `O11yModule`   | `@fin-folio/o11y/nestjs` | Structured Pino logging, request IDs, exception filter        |
 
@@ -35,12 +40,17 @@ apps/core/
 All variables are validated at startup by `src/config/env.schema.ts` (Zod). The app will refuse
 to start if any required variable is missing or invalid.
 
-| Variable       | Required | Default | Description                             |
-| -------------- | -------- | ------- | --------------------------------------- |
-| `NODE_ENV`     | yes      | —       | `development` \| `test` \| `production` |
-| `PORT`         | no       | `3000`  | HTTP port                               |
-| `DATABASE_URL` | yes      | —       | PostgreSQL connection string            |
-| `LOG_LEVEL`    | no       | `info`  | `debug` \| `info` \| `warn` \| `error`  |
+| Variable                             | Required  | Default                 | Description                                        |
+| ------------------------------------ | --------- | ----------------------- | -------------------------------------------------- |
+| `NODE_ENV`                           | yes       | —                       | `development` \| `test` \| `production`            |
+| `PORT`                               | no        | `3000`                  | HTTP port                                          |
+| `DATABASE_URL`                       | yes       | —                       | PostgreSQL connection string                       |
+| `LOG_LEVEL`                          | no        | `info`                  | `debug` \| `info` \| `warn` \| `error`             |
+| `CORS_ORIGIN`                        | no        | `http://localhost:5173` | Comma-separated CORS allowlist                     |
+| `SESSION_COOKIE_NAME`                | no        | `fin_folio_sid`         | HTTP-only session cookie name                      |
+| `SESSION_SECRET`                     | prod only | dev fallback            | HMAC secret (min 32 chars; required in production) |
+| `SESSION_ABSOLUTE_EXPIRY_MINUTES`    | no        | `10080` (7 days)        | Max session lifetime regardless of activity        |
+| `SESSION_INACTIVITY_TIMEOUT_MINUTES` | no        | `1440` (24 hours)       | Idle timeout window before session expires         |
 
 Local development values live in `apps/core/.env.local` (gitignored, created by `pnpm run setup`):
 
@@ -54,9 +64,10 @@ LOG_LEVEL=debug
 ## Key Patterns
 
 - **Modules**: One module per domain feature. Register in the feature module's `@Module()`.
-- **Controllers**: HTTP concerns only — request parsing, status codes, response shaping.
-- **Services**: Business logic. Annotated `@Injectable()`, injected via constructor.
-- **DB injection**: `constructor(@Inject(DB) private readonly db: Db)` — `DB` and `Db` come from `@fin-folio/db/nestjs`.
+- **Controllers** (`*.controller.ts`): HTTP concerns only — request parsing, cookies, status codes, response shaping.
+- **Services** (`*.service.ts`): Business logic and transaction orchestration. Annotated `@Injectable()`, injected via constructor. **Never run Drizzle queries or inject `DB` directly in services** — always delegate data access to a repository.
+- **Repositories** (`*.repository.ts`): Own all Drizzle queries (`select`/`insert`/`update`/`delete`) and inject `constructor(@Inject(DB) private readonly db: Db)`. Expose `transaction(fn)` and accept optional `executor: DbExecutor = this.db` (from `src/common/db.types.ts`) so services can compose atomic multi-step transactions.
+- **Auth protection**: Import `AuthModule`, apply `@UseGuards(SessionAuthGuard)` on controllers/routes, and read the authenticated user with `@CurrentUser()` (or inject `ClsService<AuthClsStore>`).
 - **Logging**: Inject `LoggerFactory` from `@fin-folio/o11y/nestjs`, call `.create(ClassName.name)` in the constructor.
 
 ## Adding a Feature Module
@@ -70,28 +81,30 @@ mkdir -p src/accounts
 // src/accounts/accounts.module.ts
 import { Module } from '@nestjs/common';
 import { AccountsController } from './accounts.controller';
+import { AccountsRepository } from './accounts.repository';
 import { AccountsService } from './accounts.service';
 
 @Module({
   controllers: [AccountsController],
-  providers: [AccountsService],
+  providers: [AccountsRepository, AccountsService],
 })
 export class AccountsModule {}
 ```
 
 ```ts
-// src/accounts/accounts.service.ts
+// src/accounts/accounts.repository.ts
 import { Injectable, Inject } from '@nestjs/common';
 import type { Db } from '@fin-folio/db';
-import { userIdentity } from '@fin-folio/db';
+import { financialAccount } from '@fin-folio/db';
 import { DB } from '@fin-folio/db/nestjs';
+import type { DbExecutor } from '../common/db.types';
 
 @Injectable()
-export class AccountsService {
+export class AccountsRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  findAll() {
-    return this.db.select().from(userIdentity);
+  findAll(executor: DbExecutor = this.db) {
+    return executor.select().from(financialAccount);
   }
 }
 ```

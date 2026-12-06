@@ -29,15 +29,19 @@
 - Income/expense analytics **must exclude** rows where `transfer_transaction_id IS NOT NULL`.
 - DB does **not** enforce reciprocity (A→B implies B→A) or same-user/currency; the service layer must.
 
-## Auth & sessions (planned — not implemented)
+## Auth & sessions (2026-12-06)
 
-- Session-based auth with HTTP-only cookie; `sessions` table has absolute expiry + inactivity timeout (`last_activity_at`).
-- Password hashing with `argon2`; one `user_auth_accounts` row per provider per user (credentials first; google/github/microsoft reserved in enum).
-- Planned: `SessionAuthGuard`, `@CurrentUser()` decorator (using `nestjs-cls`).
+- **Endpoints** (`/api/auth`): `POST /register` (`201`, creates `user_identities` + `credentials` `user_auth_accounts` + `sessions` atomically in `db.transaction`, `409` on duplicate normalized email), `POST /login` (`200`, generic `401` for unknown email/wrong password/inactive user to prevent enumeration), `POST /logout` (`204 No Content`, idempotent — revokes session if cookie is valid and clears cookie), `GET /me` (`200`, guarded by `SessionAuthGuard`, returns sanitized user).
+- **Token format**: Since `sessions` uses UUIDv7 `id` without a separate `token_hash` column, the HTTP-only cookie holds `<sessionId>.<hmac-sha256>` (signed with `SESSION_SECRET`, verified via `crypto.timingSafeEqual`). Prevents UUIDv7 timestamp prediction/tampering and stops read-only DB leaks from directly yielding valid cookies; if per-session token rotation is needed later, add a `token_hash` column via migration.
+- **Session lifecycle**: Enforces both absolute expiration (`expiresAt`) and sliding inactivity timeout (`lastActivityAt + inactivityTimeoutMinutes`), updating `lastActivityAt` on valid requests. On logout, user deactivation, or expiry, sessions are **soft-revoked** by setting `sessions.revoked_at` (migration `0005_add_session_revoked_at`), and active lookups filter `revoked_at IS NULL`. Keep `sessions` lean with a future periodic purge of old revoked/expired rows, and write permanent login/logout/revocation history to a separate `audit_logs` table when audit visibility is needed.
+- **Cookie flags**: `httpOnly: true`, `sameSite: 'lax'`, `secure: isProduction`, `path: '/'`, `maxAge` matching `SESSION_ABSOLUTE_EXPIRY_MINUTES` (`SESSION_SECRET` required in production; optional dev/test defaults).
+- **Password hashing**: `argon2` (`argon2id` default); `passwordHash` is never returned in API responses.
+- **Guard & CLS**: `SessionAuthGuard` validates cookie, attaches `AuthenticatedUser` (`UserId`, `SessionId`) to `request.user` and global `nestjs-cls` (`ClsModule`), and calls `updateContext({ userId, contextType: 'authenticated' })` from `@fin-folio/o11y/node`; `@CurrentUser()` reads from CLS (with `request.user` fallback).
 
 ## Backend conventions
 
-- One NestJS module per domain feature; controllers = HTTP, services = logic; DB via `@Inject(DB) db: Db`.
+- One NestJS module per domain feature; controllers = HTTP, services = business logic, repositories = DB queries (`@Inject(DB) db: Db`).
+- **Repository pattern (2026-12-06)**: Services must **never** run Drizzle queries or inject `DB` directly. All SQL/Drizzle queries live in `*.repository.ts` classes, which accept an optional `executor: DbExecutor = this.db` (`Db | DbTransaction` in `apps/core/src/common/db.types.ts`) and expose `transaction(fn)` so services compose atomic multi-query workflows while staying trivial to unit-test.
 - Config validated with Zod at startup (`apps/core/src/config/env.schema.ts`).
 - Unit tests in `__tests__/*.spec.ts` beside source; e2e in `tests/`.
 - **App bootstrap (2026-12-05)**: Shared `configureApp(app)` in `apps/core/src/app.setup.ts` (used by `main.ts` and e2e tests) configures `NestPinoLogger` (re-exported from `@fin-folio/o11y/nestjs`), `cookie-parser`, CORS with `credentials: true` (`CORS_ORIGIN` comma-separated env var), global `/api` prefix excluding `/health`, and shutdown hooks.
@@ -47,3 +51,4 @@
 
 - Run local binaries (`./node_modules/.bin/...`) if `pnpm` can't resolve via network (corepack fetch fails offline/sandboxed).
 - Local folder is `finance-folio`; GitHub repo is `gringotts`. Package scope stays `@fin-folio/*`.
+- **Drizzle query operators (2026-12-06)**: `@fin-folio/db` re-exports query helpers (`eq`, `and`, `inArray`, `sql`, etc.) so consumers like `apps/core` share the exact same `drizzle-orm` types/runtime instance as `Db` and schemas.

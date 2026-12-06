@@ -7,7 +7,8 @@
 
 - **Module (`@Module`)**: Organizes a cohesive feature (e.g. `AuthModule`, `AccountsModule`). Declares `imports`, `controllers`, `providers`, and `exports`. `@Global()` makes a module's exports available everywhere without re-importing (used for `ConfigModule`, `DbModule`, `O11yModule`).
 - **Controller (`@Controller`)**: Handles HTTP routing, request parsing, and response serialization. Should stay thin — no business logic or raw SQL.
-- **Provider / Service (`@Injectable`)**: Holds business logic and data access. Managed by NestJS's **Dependency Injection (DI)** container (singleton-scoped by default).
+- **Provider / Service (`@Injectable`)**: Holds business logic and transaction orchestration. Managed by NestJS's **Dependency Injection (DI)** container (singleton-scoped by default). **Rule in Fin-Folio**: services never run raw Drizzle queries directly.
+- **Repository (`*.repository.ts`, `@Injectable`)**: Dedicated data-access layer (e.g. [AuthRepository](../../apps/core/src/auth/auth.repository.ts)) that injects `@Inject(DB) private readonly db: Db` and owns all Drizzle `select`/`insert`/`update`/`delete` calls. Methods accept an optional `executor: DbExecutor = this.db` (`Db | DbTransaction` in [db.types.ts](../../apps/core/src/common/db.types.ts)) so a service can run multiple repository calls inside one atomic `repository.transaction(async tx => ...)` while unit tests mock simple repository methods instead of Drizzle query chains.
 - **Custom Injection Tokens**: When injecting non-class values (like a Drizzle `db` instance or Pino logger), register `{ provide: DB, useValue: db }` and inject via `@Inject(DB) private readonly db: Db`.
 
 ## 2. Dynamic Modules: `forRoot` vs `forRootAsync`
@@ -21,11 +22,11 @@ In Fin-Folio's [db.module.ts](../../packages/db/src/nestjs/db.module.ts) & [app.
 
 Every HTTP request flows through NestJS in this exact order:
 
-1. **Middleware** — Express-level, runs before routing (e.g. `cookie-parser`, `RequestIdMiddleware` setting `X-Request-Id` + `AsyncLocalStorage`).
-2. **Guards** (`CanActivate`) — AuthN/AuthZ; returns `true`/`false` or throws `401`/`403` (upcoming: `SessionAuthGuard`).
+1. **Middleware** — Express-level, runs before routing (e.g. `cookie-parser`, `RequestIdMiddleware` setting `X-Request-Id` + `AsyncLocalStorage`, `ClsMiddleware`).
+2. **Guards** (`CanActivate`) — AuthN/AuthZ; returns `true`/`false` or throws `401`/`403` (implemented: [SessionAuthGuard](../../apps/core/src/auth/guards/session-auth.guard.ts)).
 3. **Interceptors (before)** — Wrap handler execution (logging, caching, response shaping).
 4. **Pipes** (`PipeTransform`) — Validate/transform inputs (e.g. our [ZodValidationPipe](../../apps/core/src/common/pipes/zod-validation.pipe.ts) turns invalid payloads into structured `400 Bad Request`).
-5. **Controller → Service** — Route handler runs.
+5. **Controller → Service** — Route handler runs (custom param decorators like `@CurrentUser()` resolve here).
 6. **Interceptors (after)** — Post-process response.
 7. **Exception Filters** (`ExceptionFilter`) — Catch thrown errors and return consistent JSON (our `GlobalExceptionFilter` in `@fin-folio/o11y`).
 
@@ -37,7 +38,28 @@ In [app.setup.ts](../../apps/core/src/app.setup.ts):
 - **`enableShutdownHooks()`**: Listens for `SIGTERM`/`SIGINT` and invokes `onModuleDestroy()` hooks — e.g. `DbModule` closes the `pg.Pool` (`pool.end()`) and `O11yModule` flushes Pino logs so requests/logs aren't dropped on deploy.
 - **CORS with `credentials: true`**: Required when a browser SPA (`localhost:5173`) sends HTTP-only session cookies to the API (`localhost:3000`). With `credentials: true`, `origin` **cannot** be `*` — it must be an explicit allowlist (`CORS_ORIGIN`).
 
-## 5. Interview Q&A
+## 5. Auth, Guards, `nestjs-cls` & Custom Decorators
+
+Implemented in `apps/core/src/auth/`:
+
+- **Guards (`CanActivate`)**: [SessionAuthGuard](../../apps/core/src/auth/guards/session-auth.guard.ts) extracts the HTTP-only cookie (`req.cookies`), delegates validation to `AuthService.validateSession()`, populates `request.user`, stores the authenticated user in `nestjs-cls`, and enriches `@fin-folio/o11y` ALS (`updateContext({ userId, contextType: 'authenticated' })`) so every downstream log line automatically includes `user_id`.
+- **`nestjs-cls` (`AsyncLocalStorage`)**: Registered globally via `ClsModule.forRoot({ global: true, middleware: { mount: true } })` in [app.module.ts](../../apps/core/src/app.module.ts). Gives every HTTP request an isolated async context — services can inject `ClsService<AuthClsStore>` without prop-drilling `userId` through every method signature.
+- **Custom Parameter Decorator (`@CurrentUser()`)**: [current-user.decorator.ts](../../apps/core/src/auth/decorators/current-user.decorator.ts) uses `createParamDecorator` + `ClsServiceManager.getClsService()` (falling back to `request.user` in unit tests) to inject the authenticated user or a projected field (e.g. `@CurrentUser('id')`) cleanly into controller handlers.
+- **Atomic Registration & Credential Security** ([auth.service.ts](../../apps/core/src/auth/auth.service.ts)):
+  - Passwords are hashed with `argon2` (`argon2id`) **before** opening `db.transaction` (avoids holding a DB connection pool slot during CPU/memory-heavy hashing).
+  - `user_identities` + `user_auth_accounts` (`provider: 'credentials'`) + `sessions` are inserted inside one `db.transaction`; both a pre-check and Postgres `23505` unique violation mapping return `409 Conflict`.
+  - `login` returns the exact same `401 Unauthorized` message for unknown email, wrong password, or inactive user to prevent user enumeration.
+- **Signed HTTP-only Session Cookies, Dual Expiry & Soft Revocation (`revoked_at`)**:
+  - The browser stores a cookie named `fin_folio_sid` whose value looks like `<sessionId>.<hmac-sha256>` (a session UUID plus a secret cryptographic signature). We verify that signature with `crypto.timingSafeEqual` (a constant-time comparison so hackers can't guess the signature by timing responses). Even if someone stole a read-only copy of the `sessions` table, they still couldn't forge a valid `fin_folio_sid` cookie without the server's `SESSION_SECRET`.
+  - Cookie flags: `httpOnly: true` (JavaScript in the browser cannot read `fin_folio_sid`, blocking XSS theft), `sameSite: 'lax'` (prevents most cross-site forgery/CSRF attacks while still letting normal links work), `secure: isProduction` (HTTPS-only in production), `path: '/'`, `maxAge` matching the session's lifetime.
+  - Every request checks **two** clocks: absolute expiry (`expiresAt`, e.g., 7 days max no matter what) and sliding inactivity (`lastActivityAt + inactivityTimeoutMinutes`, e.g., idle for 24 hours). Valid requests refresh `lastActivityAt`.
+  - **Soft revocation (`sessions.revoked_at`)**: Instead of immediately deleting a row on logout or expiry, we stamp `revoked_at = NOW()`. Active lookups filter `WHERE revoked_at IS NULL`, so a revoked `fin_folio_sid` cookie is immediately rejected (`401`). A periodic purge job keeps `sessions` small over time, while long-term security history belongs in a separate `audit_logs` table so hot auth lookups stay fast.
+- **Reading Generic Transaction Syntax (`transaction<T>(fn: (tx: DbExecutor) => Promise<T>): Promise<T>`)**:
+  - `<T>` is a **TypeScript Generic** — a placeholder for whatever type the callback returns (for example, `AuthResult` when registering a user).
+  - `fn` is a callback function you pass in; it receives `tx` (a `DbExecutor`, meaning an active database transaction handle) and returns a `Promise<T>` (an async result of type `T`).
+  - The outer `: Promise<T>` means `transaction(...)` itself returns a Promise resolving to that exact same type `T` — so TypeScript knows the return type without you repeating it, and if any step inside `fn` throws an error, Postgres rolls back all changes automatically.
+
+## 6. Interview Q&A
 
 - **Why use Dependency Injection in NestJS?**
   Decouples classes from concrete dependencies, makes unit testing trivial (swap `DB` or services with mocks via `Test.createTestingModule`), and centralizes lifecycle management (singletons, shutdown hooks).
@@ -47,6 +69,14 @@ In [app.setup.ts](../../apps/core/src/app.setup.ts):
   - _Pipes_: transform/validate route arguments right before the handler runs.
   - _Interceptors_: wrap execution before AND after the handler using RxJS observables (timing, transforming responses, caching).
 - **Why validate env vars at startup (Zod in `configuration.ts`)?**
-  Fail-fast principle: a missing `DATABASE_URL` crashes immediately at boot with a clear error instead of failing unpredictably on the first user request in production.
+  Fail-fast principle: a missing `DATABASE_URL` or missing production `SESSION_SECRET` crashes immediately at boot with a clear error instead of failing unpredictably on the first user request in production.
 - **Why does `app.close()` matter in e2e tests?**
   Without `app.close()`, open connections like `pg.Pool` keep Node's event loop alive, causing Jest open-handle warnings or hung CI runs.
+- **Why HTTP-only cookies + DB sessions instead of storing JWTs in `localStorage`?**
+  `localStorage` is readable by any JS on the page (XSS immediately steals long-lived tokens), and stateless JWTs cannot be revoked instantly on logout or inactivity timeout. Server-side sessions in HTTP-only cookies are inaccessible to JS, immediately revocable on `/logout`, and cleanly enforce sliding inactivity timeouts.
+- **Why use `crypto.timingSafeEqual` when verifying HMAC signatures or tokens?**
+  Standard string comparison (`===`) short-circuits on the first mismatched byte, leaking signature bytes via response-time side channels. `timingSafeEqual` compares fixed-length buffers in constant time.
+- **How does `nestjs-cls` / `AsyncLocalStorage` isolate concurrent requests in single-threaded Node.js?**
+  Node's `AsyncLocalStorage` binds a store reference to the current async execution tree (`Promise` continuations, timers, DB callbacks) started in `ClsMiddleware`, so concurrent requests never overwrite each other's `user` or `requestId`.
+- **Why use the Repository Pattern in NestJS instead of querying Drizzle directly inside services?**
+  Separates business rules (hashing, expiry math, conflict handling) from SQL/ORM mechanics, makes service unit tests clean (mock `authRepository.findSessionWithUser` instead of mocking fluent `.select().from().innerJoin().where().limit()` chains), and keeps transaction composition clean via an optional `executor: DbExecutor = this.db` parameter.

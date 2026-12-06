@@ -1,12 +1,38 @@
 import { z } from 'zod';
 
-export const envSchema = z.object({
-  // App
-  NODE_ENV: z.enum(['development', 'test', 'production']),
-  PORT: z.coerce.number().default(3000),
-  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
-  CORS_ORIGIN: z.string().default('http://localhost:5173'),
+export const DEFAULT_DEV_SESSION_SECRET = 'fin-folio-dev-only-session-secret-change-me';
 
-  // Database
-  DATABASE_URL: z.url(),
-});
+export const envSchema = z
+  .object({
+    // App
+    NODE_ENV: z.enum(['development', 'test', 'production']),
+    PORT: z.coerce.number().default(3000),
+    LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    CORS_ORIGIN: z.string().default('http://localhost:5173'),
+
+    // Database
+    DATABASE_URL: z.url(),
+
+    // Auth / Sessions
+    SESSION_COOKIE_NAME: z.string().min(1).default('fin_folio_sid'),
+    SESSION_SECRET: z.string().min(32).optional(),
+    SESSION_ABSOLUTE_EXPIRY_MINUTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(60 * 24 * 7),
+    SESSION_INACTIVITY_TIMEOUT_MINUTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(60 * 24),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.SESSION_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SESSION_SECRET'],
+        message: 'SESSION_SECRET is required in production (at least 32 characters)',
+      });
+    }
+  });

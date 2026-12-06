@@ -1,4 +1,4 @@
-import { envSchema } from './env.schema';
+import { DEFAULT_DEV_SESSION_SECRET, envSchema } from './env.schema';
 
 export default () => {
   const env = envSchema.parse(process.env);
@@ -14,6 +14,12 @@ export default () => {
     },
     database: {
       url: env.DATABASE_URL,
+    },
+    auth: {
+      sessionCookieName: env.SESSION_COOKIE_NAME,
+      sessionSecret: env.SESSION_SECRET ?? DEFAULT_DEV_SESSION_SECRET,
+      absoluteExpiryMinutes: env.SESSION_ABSOLUTE_EXPIRY_MINUTES,
+      inactivityTimeoutMinutes: env.SESSION_INACTIVITY_TIMEOUT_MINUTES,
     },
   };
 };

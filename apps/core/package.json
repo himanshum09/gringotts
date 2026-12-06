@@ -72,7 +72,27 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "module": "commonjs",
+            "moduleResolution": "node",
+            "resolvePackageJsonExports": false,
+            "esModuleInterop": true,
+            "emitDecoratorMetadata": true,
+            "experimentalDecorators": true
+          }
+        }
+      ]
+    },
+    "moduleNameMapper": {
+      "^@fin-folio/db$": "<rootDir>/../../../packages/db/dist/index.js",
+      "^@fin-folio/db/nestjs$": "<rootDir>/../../../packages/db/dist/nestjs/index.js",
+      "^@fin-folio/o11y$": "<rootDir>/../../../packages/o11y/src/index.ts",
+      "^@fin-folio/o11y/nestjs$": "<rootDir>/../../../packages/o11y/src/nestjs.ts",
+      "^@fin-folio/o11y/node$": "<rootDir>/../../../packages/o11y/src/node.ts",
+      "^(\\.{1,2}/.*)\\.js$": "$1"
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s"

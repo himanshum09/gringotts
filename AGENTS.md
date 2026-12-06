@@ -9,6 +9,7 @@ This repo keeps its own memory so any fresh session can continue without chat hi
 - **Learning & Interview Notes (`docs/learn/`)**: The user is actively brushing up on **Docker/containers**, **NestJS**, **React/frontend**, and **LLM Tool-Use & RAG** while building Fin-Folio. Whenever you implement a feature or introduce a new concept in one of these areas:
   1. Include a short, practical "What you just learned" note in your reply tying the concept to what we built.
   2. Update the relevant guide in `docs/learn/` (`docker.md`, `nestjs.md`, `frontend.md`, `llm-ai.md`) with concise revision notes, real Fin-Folio code examples, and interview Q&A.
+  3. **Explanation style (always follow in replies and `docs/learn/` notes)**: Write as if explaining to someone who doesn't know anything about the implementation yet. Keep all exact Fin-Folio keywords and names (like `fin_folio_sid`, `SessionAuthGuard`, `DbExecutor`, `revoked_at`, `ZodValidationPipe`), and plainly explain what each one means instead of assuming prior knowledge.
 - Keep all docs short and factual; prefer editing existing entries over appending prose.
 
 ## Project Overview
@@ -171,9 +172,11 @@ Pre-commit runs automatically via Husky + lint-staged:
 ### NestJS Backend Conventions
 
 - One module per domain feature
-- Controllers handle HTTP, services handle business logic
+- **Layered separation (strict rule)**:
+  - **Controllers** (`*.controller.ts`) handle HTTP only (routing, cookies, status codes, DTO validation)
+  - **Services** (`*.service.ts`) handle business logic, validation rules, and transaction orchestration — **never write Drizzle/SQL queries or inject `DB` directly in services**
+  - **Repositories** (`*.repository.ts`) own all database queries (`select`/`insert`/`update`/`delete`), inject `@Inject(DB) private readonly db: Db`, and accept an optional `executor: DbExecutor = this.db` (`Db | DbTransaction` from `apps/core/src/common/db.types.ts`) so services can compose multiple repository calls inside one atomic `repository.transaction(async tx => ...)`
 - Use dependency injection via constructor parameters
-- Inject the database with `@Inject(DB) private readonly db: Db` (token from `@fin-folio/db/nestjs`)
 - Place e2e tests in `tests/`, unit tests in `__tests__/` alongside source files as `*.spec.ts`
 
 ### React Frontend Conventions
