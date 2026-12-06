@@ -6,7 +6,10 @@ This repo keeps its own memory so any fresh session can continue without chat hi
 
 - **Start of every session**: read [docs/PROGRESS.md](./docs/PROGRESS.md) (current state, milestones, next steps). Read [docs/DECISIONS.md](./docs/DECISIONS.md) before touching domain logic (money, balances, categories, transfers, auth). Do not re-scan the whole repo to learn the state.
 - **Before finishing any change**: update `docs/PROGRESS.md` (status, milestone checkboxes, change log entry with date) and, if a domain/architecture choice was made or changed, add a dated entry to `docs/DECISIONS.md`. Also update the relevant package/app `AGENTS.md` when its structure or commands change.
-- Keep both docs short and factual; prefer editing existing entries over appending prose.
+- **Learning & Interview Notes (`docs/learn/`)**: The user is actively brushing up on **Docker/containers**, **NestJS**, **React/frontend**, and **LLM Tool-Use & RAG** while building Fin-Folio. Whenever you implement a feature or introduce a new concept in one of these areas:
+  1. Include a short, practical "What you just learned" note in your reply tying the concept to what we built.
+  2. Update the relevant guide in `docs/learn/` (`docker.md`, `nestjs.md`, `frontend.md`, `llm-ai.md`) with concise revision notes, real Fin-Folio code examples, and interview Q&A.
+- Keep all docs short and factual; prefer editing existing entries over appending prose.
 
 ## Project Overview
 

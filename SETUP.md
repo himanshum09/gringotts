@@ -4,7 +4,16 @@
 
 - **Node.js** 20+
 - **pnpm** 10.x
-- **Docker Desktop** (for PostgreSQL)
+- **OrbStack** (recommended on macOS) or **Docker Desktop** — used **only** for external infrastructure services (PostgreSQL). All dev/test/prod app servers (`apps/core`, `apps/web-app`) run independently on your host machine.
+
+> [!IMPORTANT]
+> **If you have Postgres.app or Homebrew PostgreSQL running on port `5432`:** click **Stop** in Postgres.app (or stop the local service) before starting Docker Postgres, otherwise port `5432` will collide. You do **not** need to manually create any database — `docker-compose.yml` automatically creates the `finfolio` database and `finfolio` user on first start.
+
+### Using OrbStack (macOS)
+
+1. Open **OrbStack** and leave it running in the background (you don't need to create containers manually in the UI).
+2. From the repo root, run `pnpm run infra:start` (or `pnpm run setup` on first run).
+3. OrbStack's **Containers** tab will show `fin-folio-db` (`postgres:17-alpine`) running on port `5432`, and **Volumes** will show `fin-folio-db-data` persisting your data across restarts.
 
 ---
 
@@ -67,6 +76,7 @@ NODE_ENV=development
 PORT=3000
 DATABASE_URL=postgresql://finfolio:finfolio@localhost:5432/finfolio
 LOG_LEVEL=debug
+CORS_ORIGIN=http://localhost:5173
 ```
 
 ### `packages/db/.env`
@@ -177,10 +187,11 @@ pnpm run setup                   # re-creates containers, re-runs migrations
 
 ## Troubleshooting
 
-| Issue                                       | Fix                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------- |
-| `Docker CLI not found`                      | Start Docker Desktop and ensure `docker` is on your PATH                        |
-| `connection refused` on port 5432           | Run `pnpm run infra:start` — the Postgres container is not running              |
-| `DATABASE_URL` not set                      | Run `pnpm run env:copy` to create missing env files                             |
-| Type errors after schema change             | Run `pnpm --filter @fin-folio/db build` then restart your IDE's TS server       |
-| `Cannot find module '@fin-folio/db/nestjs'` | Run `pnpm --filter @fin-folio/db build` (dist/ must exist before type-checking) |
+| Issue                                       | Fix                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `Docker CLI not found`                      | Start OrbStack / Docker Desktop and ensure `docker` is on your `PATH` (in OrbStack: Settings → CLI tools)     |
+| `port is already allocated` on `5432`       | Stop native **Postgres.app** or Homebrew Postgres (`brew services stop postgresql`) so Docker can bind `5432` |
+| `connection refused` on port 5432           | Run `pnpm run infra:start` — the `fin-folio-db` Postgres container is not running                             |
+| `DATABASE_URL` not set                      | Run `pnpm run env:copy` to create missing env files                                                           |
+| Type errors after schema change             | Run `pnpm --filter @fin-folio/db build` then restart your IDE's TS server                                     |
+| `Cannot find module '@fin-folio/db/nestjs'` | Run `pnpm --filter @fin-folio/db build` (dist/ must exist before type-checking)                               |

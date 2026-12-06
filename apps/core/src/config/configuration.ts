@@ -8,6 +8,12 @@ export default () => {
       env: env.NODE_ENV,
       port: env.PORT,
       logLevel: env.LOG_LEVEL,
+      corsOrigins: env.CORS_ORIGIN.split(',')
+        .map(origin => origin.trim())
+        .filter(Boolean),
+    },
+    database: {
+      url: env.DATABASE_URL,
     },
   };
 };

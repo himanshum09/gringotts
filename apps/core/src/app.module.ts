@@ -2,7 +2,7 @@ import { DbModule } from '@fin-folio/db/nestjs';
 import type { LogLevel } from '@fin-folio/o11y';
 import { O11yModule } from '@fin-folio/o11y/nestjs';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import configuration from './config/configuration';
@@ -14,8 +14,11 @@ import configuration from './config/configuration';
       envFilePath: ['.env.local', '.env'],
       load: [configuration],
     }),
-    DbModule.forRoot({
-      databaseUrl: process.env.DATABASE_URL!,
+    DbModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        databaseUrl: config.getOrThrow<string>('database.url'),
+      }),
     }),
     O11yModule.forRoot({
       serviceName: 'fin-folio-core',

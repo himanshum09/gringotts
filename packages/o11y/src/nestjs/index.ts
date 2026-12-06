@@ -1,3 +1,4 @@
+export { Logger as NestPinoLogger } from 'nestjs-pino';
 export { HealthEndpoint, NoLog, O11Y_HEALTH, O11Y_NOLOG } from './decorators.js';
 export { GlobalExceptionFilter } from './exception.filter.js';
 export { LoggerFactory } from './logger.factory.js';

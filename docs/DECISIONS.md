@@ -40,6 +40,8 @@
 - One NestJS module per domain feature; controllers = HTTP, services = logic; DB via `@Inject(DB) db: Db`.
 - Config validated with Zod at startup (`apps/core/src/config/env.schema.ts`).
 - Unit tests in `__tests__/*.spec.ts` beside source; e2e in `tests/`.
+- **App bootstrap (2026-12-05)**: Shared `configureApp(app)` in `apps/core/src/app.setup.ts` (used by `main.ts` and e2e tests) configures `NestPinoLogger` (re-exported from `@fin-folio/o11y/nestjs`), `cookie-parser`, CORS with `credentials: true` (`CORS_ORIGIN` comma-separated env var), global `/api` prefix excluding `/health`, and shutdown hooks.
+- **DB wiring & validation (2026-12-05)**: `DbModule.forRootAsync` reads `database.url` from `ConfigService` so `.env.local` is loaded and Zod-validated first. Request payloads use `ZodValidationPipe` (`apps/core/src/common/pipes/zod-validation.pipe.ts`).
 
 ## Tooling
 

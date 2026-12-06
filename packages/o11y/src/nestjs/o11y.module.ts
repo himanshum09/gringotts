@@ -76,7 +76,7 @@ export class O11yModule implements NestModule, OnModuleDestroy {
         GlobalExceptionFilter,
         { provide: APP_FILTER, useClass: GlobalExceptionFilter },
       ],
-      exports: [LOGGER, O11Y_CONFIG, LoggerFactory],
+      exports: [LoggerModule, LOGGER, O11Y_CONFIG, LoggerFactory],
     };
   }
 
