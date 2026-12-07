@@ -5,7 +5,7 @@ import type {
   FinancialAccountType,
   UserId,
 } from '@fin-folio/db';
-import { and, asc, eq, financialAccount, toFinancialAccountId, toUserId } from '@fin-folio/db';
+import { and, asc, eq, financialAccount, sql, toFinancialAccountId, toUserId } from '@fin-folio/db';
 import { DB } from '@fin-folio/db/nestjs';
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import type { DbExecutor } from '../common/db.types';
@@ -143,5 +143,22 @@ export class AccountsRepository {
       .returning();
 
     return archived ? toAccountRecord(archived) : null;
+  }
+
+  async adjustBalanceByIdAndUser(
+    id: FinancialAccountId,
+    userId: UserId,
+    delta: string,
+    executor: DbExecutor = this.db,
+  ): Promise<AccountRecord | null> {
+    const [updated] = await executor
+      .update(financialAccount)
+      .set({
+        balance: sql`${financialAccount.balance} + ${delta}::numeric`,
+      })
+      .where(and(eq(financialAccount.id, id), eq(financialAccount.userIdentityId, userId)))
+      .returning();
+
+    return updated ? toAccountRecord(updated) : null;
   }
 }

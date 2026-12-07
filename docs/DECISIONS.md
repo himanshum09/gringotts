@@ -29,6 +29,7 @@
 - Both legs must be created, edited, and deleted **together in one DB transaction**. FK is `set null` on delete as a safety net only.
 - Income/expense analytics **must exclude** rows where `transfer_transaction_id IS NOT NULL`.
 - DB does **not** enforce reciprocity (A→B implies B→A) or same-user/currency; the service layer must.
+- **API & balance rules (2026-12-06)**: `/api/transactions` (guarded by `SessionAuthGuard`) exposes `GET /` (filtered/paginated), `GET /summary/monthly` (`?month=YYYY-MM&accountId=&currency=`, `posted` non-transfer rows grouped by currency with `totalIncome`, `totalExpenses`, `netSavings`, `savingsRate`, and category breakdowns), `POST /transfers` (`201`, creates reciprocally linked debit/credit legs in one DB transaction enforcing same-user, active accounts, and same currency), `GET /:id`, `POST /` (`201`), `PATCH /:id` (`200`, syncs both legs on transfer edits; blocks changing account/type/currency/referenceId on transfers), and `DELETE /:id` (`204`, deletes both legs on transfers). Only `status = 'posted'` transactions affect `financial_accounts.balance` (`+amount` for `credit`, `-amount` for `debit`), applied atomically via `AccountsRepository.adjustBalanceByIdAndUser` (`balance = balance + delta::numeric`) inside the same DB transaction. Duplicate `(financialAccountId, referenceId)` returns `409 Conflict`.
 
 ### Financial Accounts & Net Worth (2026-12-06)
 
