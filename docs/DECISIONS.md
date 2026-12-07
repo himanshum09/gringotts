@@ -69,6 +69,14 @@
 - **App bootstrap (2026-12-05)**: Shared `configureApp(app)` in `apps/core/src/app.setup.ts` (used by `main.ts` and e2e tests) configures `NestPinoLogger` (re-exported from `@fin-folio/o11y/nestjs`), `cookie-parser`, CORS with `credentials: true` (`CORS_ORIGIN` comma-separated env var), global `/api` prefix excluding `/health`, and shutdown hooks.
 - **DB wiring & validation (2026-12-05)**: `DbModule.forRootAsync` reads `database.url` from `ConfigService` so `.env.local` is loaded and Zod-validated first. Request payloads use `ZodValidationPipe` (`apps/core/src/common/pipes/zod-validation.pipe.ts`).
 
+## Frontend (`apps/web-app`) (2026-12-07)
+
+- **Stack**: React 19 + Vite 8 (`@vitejs/plugin-react-swc`) + Tailwind CSS v4 (`@tailwindcss/vite`) + `shadcn/ui` (Radix UI primitives + `cva` + `cn()`) + `react-router` (declarative `BrowserRouter`/`Routes` with nested `<Outlet />` layout) + `@tanstack/react-query` (server state) + `lucide-react` (icons) + `recharts` (charts). Path alias `@/*` maps to `./src/*`.
+- **UI library (`shadcn/ui` + Radix UI, 2026-12-07)**: Use copy-owned `shadcn/ui` components in `apps/web-app/src/components/ui/` backed by headless Radix UI primitives (`@radix-ui/react-dialog`, `@radix-ui/react-slot`, `@radix-ui/react-separator`) and Tailwind CSS v4 `@theme inline` tokens (`components.json`, `tw-animate-css`). Keep server state in TanStack Query + `apiFetch` (no Redux or Axios).
+- **Mobile-First Responsive UI rule (2026-12-07)**: All views and components are built mobile-first from 360px viewports upward (`base` → `sm:` → `md:` → `lg:`) with zero horizontal scroll, touch-friendly tap targets, `Sheet` slide-over drawers for navigation and the AI Assistant on `< lg` viewports (docked sidebar on `lg+`), and stacked card layouts for dense financial tables on mobile.
+- **Same-origin Vite dev proxy for `HttpOnly` cookies**: `vite.config.ts` proxies both `/api` and `/health` to `process.env.VITE_API_TARGET ?? 'http://localhost:3000'` (`apps/core`) with `changeOrigin: true`. Because the browser talks only to `http://localhost:5173/api/*` (same origin), `Set-Cookie` for `fin_folio_sid` (`HttpOnly`, `SameSite=Lax`) works seamlessly without cross-origin cookie friction or CORS preflight overhead in local dev.
+- **Typed `apiFetch<T>` wrapper (`src/lib/api-client.ts`)**: All frontend requests go through `apiFetch`, which unconditionally sends `credentials: 'include'`, auto-serializes JSON bodies, returns `undefined` on `204 No Content`, and converts NestJS `{ statusCode, message, error }` error bodies into a typed `ApiError`. `queryClient` (`src/lib/query-client.ts`) uses `staleTime: 30_000` and skips retries on `401`/`403`/`404` `ApiError` responses.
+
 ## Tooling
 
 - Run local binaries (`./node_modules/.bin/...`) if `pnpm` can't resolve via network (corepack fetch fails offline/sandboxed).

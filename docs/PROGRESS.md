@@ -7,13 +7,13 @@ _Last updated: 2026-12-07_
 
 ## Status by workspace
 
-| Workspace                  | Status      | Notes                                                                                                                                                                                          |
-| -------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db`              | Ready       | Identity + finance schemas (incl. `budgets`, `loan_details`), migrations 0000–0007 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports                            |
-| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                                                                                |
-| `apps/core`                | Ready (MVP) | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule`, `AccountsModule`, `CategoriesModule`, `TransactionsModule`, `BudgetsModule`, `LoansModule`, unit + e2e passing |
-| `apps/web-app`             | Placeholder | React 19 + Vite 7 rendering `<h1>`. No router/API client/UI                                                                                                                                    |
-| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                                                                                 |
+| Workspace                  | Status      | Notes                                                                                                                                                                                                                                                          |
+| -------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db`              | Ready       | Identity + finance schemas (incl. `budgets`, `loan_details`), migrations 0000–0007 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports                                                                                            |
+| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                                                                                                                                                |
+| `apps/core`                | Ready (MVP) | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule`, `AccountsModule`, `CategoriesModule`, `TransactionsModule`, `BudgetsModule`, `LoansModule`, unit + e2e passing                                                                 |
+| `apps/web-app`             | Foundation  | React 19 + Vite 8 + Tailwind v4 + `shadcn/ui` (`Button`, `Badge`, `Card`, `Separator`, `Sheet`), mobile-first `AppShell` (mobile `Sheet` nav/AI drawers + desktop docked AI sidebar, `/health` badge), `react-router`, TanStack Query, `apiFetch` + Vite proxy |
+| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                                                                                                                                                 |
 
 ## Database (`packages/db`)
 
@@ -37,19 +37,23 @@ _Last updated: 2026-12-07_
 - [x] `TransactionsModule`: income/expense CRUD, filtered/paginated history, paired own-account transfers (`POST /api/transactions/transfers`), atomic balance updates, monthly income/expense/savings & category-wise summary (`GET /api/transactions/summary/monthly`), unit + e2e tests
 - [x] `BudgetsModule`: `budgets` table + migration `0006_add_budgets`, CRUD, real-time spent-vs-remaining progress with parent→subcategory roll-up, multi-currency summary (`GET /api/budgets/summary`), unit + e2e tests
 - [x] `LoansModule`: `loan_details` table + migration `0007_add_loan_details` (1:1 extension of `financial_accounts`), CRUD, `BigInt` repayment progress (`outstandingBalance`, `paidPrincipal`, `repaymentProgressPct`), multi-currency summary & `upcomingDues` (`GET /api/loans/summary`), unit + e2e tests
+- [x] **FE-0 (Frontend Foundation & Setup)**: Upgraded `apps/web-app` to Vite 8, installed Tailwind CSS v4, `shadcn/ui` (Radix UI primitives + `tw-animate-css` + `cn()`), `react-router`, `@tanstack/react-query`, `lucide-react`, `recharts`; configured `/api` & `/health` proxy to `localhost:3000`, `@/*` alias, dark-theme `@theme inline` tokens, typed `apiFetch` (`credentials: 'include'`, `ApiError`), `QueryClient`, mobile-first responsive `AppShell` (mobile `Sheet` drawers for nav & AI panel, desktop inline nav & collapsible AI sidebar, live `/health` status badge), and route placeholder pages
 
 ### Next up — MVP 1.0 Roadmap (in order)
 
-1. [ ] Frontend (`apps/web-app`) — router, React Query, fetch wrapper, Vite proxy → Auth → Dashboard / Spending / Budgeting / Debt (Loans & EMIs) / Accounts + collapsible left-hand AI Assistant panel
-2. [ ] **AI Milestone 1 — Tool Use (Priority 1)**: `AssistantModule` (`POST /api/assistant/chat`) calling user-scoped backend tools (monthly summary, category expenses, budgets, loans/EMIs, net worth)
-3. [ ] **AI Milestone 2 — RAG (Priority 2)**: switch Docker Postgres to `pgvector/pgvector:pg17`, add document/chunk vector tables, ingestion + chunking + embeddings + similarity search
-4. [ ] **AI Milestone 3 — Combined Assistant (Priority 3)**: unified Tool Use + RAG multi-step assistant with figures, source citations, and guardrails (no unauthorized actions, non-advisory disclaimers)
+1. [ ] **FE-1 — Auth Views & Session Guard (`apps/web-app`)**: `/login` & `/register` forms, `useCurrentUser()` (`GET /api/auth/me`), protected route wrapper redirecting unauthenticated users, logout button in `AppShell`
+2. [ ] **FE-2 through FE-8 (`apps/web-app`)**: Accounts & Net Worth → Spending (Transactions, Transfers, Categories) → Budgeting → Debt (Loans & EMIs) → Dashboard Overview → AI Assistant panel integration
+3. [ ] **AI Milestone 1 — Tool Use (Priority 1)**: `AssistantModule` (`POST /api/assistant/chat`) calling user-scoped backend tools (monthly summary, category expenses, budgets, loans/EMIs, net worth)
+4. [ ] **AI Milestone 2 — RAG (Priority 2)**: switch Docker Postgres to `pgvector/pgvector:pg17`, add document/chunk vector tables, ingestion + chunking + embeddings + similarity search
+5. [ ] **AI Milestone 3 — Combined Assistant (Priority 3)**: unified Tool Use + RAG multi-step assistant with figures, source citations, and guardrails (no unauthorized actions, non-advisory disclaimers)
 
 ### Known gaps / cleanup
 
 - `packages/o11y` has no unit tests yet; `apps/core` unit tests cover health controller, `ZodValidationPipe`, `AuthService`, `SessionAuthGuard`, `@CurrentUser()`, `AccountsService`, `CategoriesService`, `TransactionsService`, `BudgetsService`, and `LoansService`
 
 ## Change log (newest first)
+
+- 2026-12-07 — Completed **FE-0: Frontend Foundation & Setup** + **shadcn/ui & Mobile-First Responsive Shell** in `apps/web-app`: upgraded to Vite `8.4.1` + React `19.3.1`, installed Tailwind CSS v4 (`@tailwindcss/vite`), `shadcn/ui` primitives (`Button`, `Badge`, `Card`, `Separator`, `Sheet` on Radix UI + `cva` + `cn()` + `tw-animate-css`), `react-router`, `@tanstack/react-query`, `lucide-react`, and `recharts`; configured `components.json`, Vite `/api` and `/health` proxy (`localhost:3000`), `@/*` path alias, dark-theme `@theme inline` tokens, typed `apiFetch` client (`credentials: 'include'`, `ApiError`), `queryClient`, mobile-first responsive `AppShell` (mobile `Sheet` drawers for nav & AI panel, desktop docked AI sidebar, live `/health` badge), placeholder pages, and permanent Mobile-First Responsive rules (`tsc -b`, `eslint`, and `vite build` passing with 0 errors/warnings)
 
 - 2026-12-07 — Added `loan_details` table + migration `0007_add_loan_details` (applied locally) and implemented `LoansModule` in `apps/core/src/loans/` (Controller → Service → `LoansRepository`, 1:1 extension of `financial_accounts` where `type = 'loan'`, `BigInt` repayment progress, multi-currency `GET /api/loans/summary` with `upcomingDues`, 108 unit tests + 13 e2e tests passing)
 

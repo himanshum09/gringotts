@@ -184,3 +184,9 @@ Pre-commit runs automatically via Husky + lint-staged:
 - Vite handles bundling; TypeScript is type-check only (`noEmit: true`)
 - Component files use `.tsx` extension
 - Place components in feature-based directories under `src/`
+- **UI Primitives & Data Fetching**: Build UI with `shadcn/ui` components in `apps/web-app/src/components/ui/` (Radix UI primitives + Tailwind CSS v4 + `cn()`), use `@tanstack/react-query` for server state, and always call the backend through `apiFetch<T>()` (`apps/web-app/src/lib/api-client.ts`)
+- **Mobile-First & Responsive Design (strict rule)**: Every screen and component must be built mobile-first and work cleanly from **360px mobile viewports** up to desktop (`base` → `sm:` → `md:` → `lg:`):
+  - Zero unintended horizontal scrolling (`min-w-0`, responsive padding/grids)
+  - Touch-friendly tap targets on interactive controls
+  - Use slide-over `Sheet` drawers on `< lg` screens for navigation and the AI Finance Assistant panel (docked sidebar on `lg+` only)
+  - Present dense tables as stacked cards or horizontally contained views on mobile
