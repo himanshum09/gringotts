@@ -158,6 +158,53 @@ In Fin-Folio's `AppShell.tsx`:
 
 ---
 
+## 6. Cookie-Based Auth, Route Guards & Clearing the Cache on Logout (FE-1)
+
+### How does React know if the user is logged in when the cookie is `HttpOnly`?
+
+Because Fin-Folio's session cookie (`fin_folio_sid`) is `HttpOnly`, React JavaScript **cannot read or inspect it** directly. Instead, on app boot, `useCurrentUser()` (`apps/web-app/src/features/auth/useAuth.ts`) asks the backend `GET /api/auth/me` (which automatically includes `fin_folio_sid` via `apiFetch` and `credentials: 'include'`):
+
+```ts
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  try {
+    return await apiFetch<AuthUser>('/api/auth/me');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      return null; // Not logged in — normal state, not a crash
+    }
+    throw error;
+  }
+}
+```
+
+Converting `401 Unauthorized` into `null` means TanStack Query treats "signed out" as a clean, settled result (`data: null`) instead of an error state, and `retry: false` ensures we don't stall the redirect with retries.
+
+### `ProtectedRoute` and `PublicOnlyRoute` (Layout Route Guards)
+
+Just like `AppShell`, route guards in React Router are **layout routes** that wrap child routes and render `<Outlet />` when access is allowed:
+
+- **`ProtectedRoute`** (`apps/web-app/src/features/auth/ProtectedRoute.tsx`): Wraps `AppShell` and all private pages (`/`, `/spending`, `/budgeting`, `/debt`, `/accounts`).
+  1. While `useCurrentUser()` is `isPending`, it renders `AuthLoadingScreen` so private UI never flashes before the session check finishes.
+  2. If `!user`, it returns `<Navigate to="/login" replace state={{ from: location }} />`. Passing `state={{ from: location }}` remembers the URL the user originally tried to open (e.g., `/accounts`), so after logging in they land right back there instead of always being dumped on `/`. Using `replace` avoids trapping the user in a Back-button redirect loop.
+  3. Otherwise, it renders `<Outlet />`.
+- **`PublicOnlyRoute`** (`apps/web-app/src/features/auth/PublicOnlyRoute.tsx`): Wraps `/login` and `/register`. If a user is _already_ signed in and visits `/login`, it redirects them straight to `location.state?.from?.pathname ?? '/'` instead of showing the login form again.
+
+### Why `useLogout()` calls `queryClient.clear()`
+
+When a user clicks **Sign out** in `AppShell`, `useLogout()` calls `POST /api/auth/logout` (which revokes the session row in PostgreSQL and clears `fin_folio_sid`), then runs:
+
+```ts
+onSuccess: () => {
+  queryClient.clear();
+  queryClient.setQueryData(authKeys.me, null);
+},
+```
+
+- **`queryClient.clear()`** wipes _every_ cached query in TanStack Query (accounts, balances, transactions, budgets, loans). Without this, if User A signs out and User B logs in on the same browser tab, TanStack Query could briefly show User A's cached financial data while refetching in the background!
+- **`queryClient.setQueryData(authKeys.me, null)`** immediately tells `ProtectedRoute` that `user` is `null` without waiting for another `GET /api/auth/me` round-trip, triggering an instant redirect to `/login`.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -184,10 +231,17 @@ In Fin-Folio's `AppShell.tsx`:
 
 > A naive `<div className="fixed inset-0">` misses critical accessibility and UX details: trapping keyboard `Tab` focus inside the drawer, closing on `Escape`, locking background scroll, restoring focus to the trigger button on close, and wiring `aria-labelledby`/`aria-describedby` for screen readers. Radix handles all of that out of the box while leaving 100% of the styling to Tailwind.
 
+**Q7: In a React app using `HttpOnly` session cookies, how do you check auth state on page reload without flashing protected screens?**
+
+> Call a lightweight session endpoint (`GET /api/auth/me`) via `useCurrentUser()` inside a `ProtectedRoute` wrapper. While `isPending` is `true`, render a loading screen (`AuthLoadingScreen`) instead of `<Outlet />`. Map `401` to `null` (with `retry: false`) so unauthenticated users are immediately redirected via `<Navigate to="/login" replace state={{ from: location }} />`.
+
+**Q8: Why is calling `queryClient.clear()` on logout critical in apps using TanStack Query?**
+
+> TanStack Query keeps fetched server responses (like bank balances, transactions, and loan details) in an in-memory cache for the lifetime of the browser tab. Clearing only `['auth', 'me']` leaves private data from the previous user sitting in memory, which could flash on screen if another user signs in on the same device. `queryClient.clear()` guarantees a clean slate between sessions.
+
 ---
 
-## Upcoming Topics (FE-1+)
+## Upcoming Topics (FE-2+)
 
-- **Protected Routes & Auth Flow (FE-1)**: Checking `GET /api/auth/me` on app boot and redirecting unauthenticated users to `/login`.
 - **Cache Invalidation & Mutations (FE-2+)**: Invalidating `['accounts']` and `['transactions']` after creating a transaction or transfer.
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.

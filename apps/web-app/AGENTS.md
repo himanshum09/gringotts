@@ -21,12 +21,25 @@ src/
 │   │   ├── badge.tsx
 │   │   ├── button.tsx
 │   │   ├── card.tsx
+│   │   ├── dropdown-menu.tsx
+│   │   ├── input.tsx
+│   │   ├── label.tsx
 │   │   ├── separator.tsx
 │   │   └── sheet.tsx
 │   └── layout/
-│       ├── AppShell.tsx               # Mobile-first shell: Sheet nav/AI drawers (< lg), docked AI sidebar (lg+), <Outlet />
+│       ├── AppShell.tsx               # Mobile-first shell: Sheet nav/AI drawers + user menu/Sign out (< lg), docked AI sidebar + user dropdown (lg+), <Outlet />
 │       └── PagePlaceholder.tsx        # Shared placeholder layout for upcoming milestones
+├── features/
+│   └── auth/
+│       ├── auth.types.ts              # AuthUser, LoginRequest, RegisterRequest, AuthRedirectState
+│       ├── auth.api.ts                # getCurrentUser (401 -> null), login, register, logout via apiFetch
+│       ├── useAuth.ts                 # authKeys, useCurrentUser, useLogin, useRegister, useLogout (clears QueryClient)
+│       ├── AuthLoadingScreen.tsx      # Centered dark-theme loading state while verifying session
+│       ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
+│       └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
 └── pages/
+    ├── LoginPage.tsx                  # /login (mobile-first dark card, validation, ApiError banner)
+    ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
     ├── DashboardPage.tsx              # /
     ├── SpendingPage.tsx               # /spending
     ├── BudgetingPage.tsx              # /budgeting
@@ -44,7 +57,7 @@ index.html                             # HTML entry point (dark theme class + ti
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`) + `tw-animate-css` with semantic dark-theme variables mapped in `@theme inline` (`src/index.css`) onto Fin-Folio's dark navy/indigo palette (`bg-background`, `bg-card`, `text-primary`, `border-border`, plus domain tokens `text-positive`, `text-warning`, `text-negative`).
 - **HTTP Client (`src/lib/api-client.ts`)**: Always use `apiFetch<T>(path, options)` instead of raw `fetch`. It always passes `credentials: 'include'` (so the browser attaches the `HttpOnly` `fin_folio_sid` session cookie), auto-serializes JSON request bodies, handles `204 No Content`, and throws typed `ApiError` (`status`, `message`, `details`) on non-2xx NestJS error responses.
 - **Server State vs UI State**: Use TanStack Query (`useQuery`, `useMutation`) with the shared `queryClient` (`src/lib/query-client.ts`) for all backend API data. Use React `useState` for purely local UI state (e.g., `aiSidebarOpen`, `mobileNavOpen`, `mobileAiOpen`).
-- **Routing (`react-router`)**: Routes are nested inside `<Route element={<AppShell />}>` in `src/App.tsx`; child routes render into `<Outlet />`.
+- **Routing & Auth Guards (`react-router` + `features/auth/`)**: Public auth routes (`/login`, `/register`) sit inside `<Route element={<PublicOnlyRoute />}>`; all private app routes sit inside `<Route element={<ProtectedRoute />}>` → `<Route element={<AppShell />}>`. Session state comes from `useCurrentUser()` (`GET /api/auth/me`, mapping `401` to `null`), and `useLogout()` runs `queryClient.clear()` followed by `queryClient.setQueryData(authKeys.me, null)` so zero cached private finance data persists across sessions.
 - **Dev Proxy (`vite.config.ts`)**: Requests to `/api/*` and `/health` are proxied to `process.env.VITE_API_TARGET ?? 'http://localhost:3000'` (`apps/core`) with `changeOrigin: true` so cookies stay same-origin in local development.
 
 ## Mobile-First & Responsive Design

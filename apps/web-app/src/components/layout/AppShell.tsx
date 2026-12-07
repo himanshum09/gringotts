@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
+  ChevronDown,
   Landmark,
   LayoutDashboard,
+  Loader2,
   Lock,
+  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -16,6 +19,14 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -25,6 +36,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { useCurrentUser, useLogout } from '@/features/auth/useAuth';
 import { checkApiHealth } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
@@ -112,6 +124,19 @@ export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
 
+  const { data: user } = useCurrentUser();
+  const logoutMutation = useLogout();
+
+  const userEmail = user?.email ?? '';
+  const localPart = userEmail.split('@')[0];
+  const displayName = localPart && localPart.length > 0 ? localPart : 'Account';
+  const userInitial = displayName.charAt(0).toUpperCase();
+
+  function handleLogout() {
+    setMobileNavOpen(false);
+    logoutMutation.mutate();
+  }
+
   const healthQuery = useQuery({
     queryKey: ['api-health'],
     queryFn: checkApiHealth,
@@ -186,12 +211,45 @@ export function AppShell() {
 
               <Separator />
 
-              <div className="flex items-center justify-between px-4 py-3.5">
-                <span className="text-xs text-muted-foreground">Backend status</span>
-                <Badge variant={apiStatus.badgeVariant} title="Backend health status (/health)">
-                  <span className={cn('size-2 rounded-full', apiStatus.dotClass)} />
-                  <span>{apiStatus.label}</span>
-                </Badge>
+              <div className="flex flex-col gap-3 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Backend status</span>
+                  <Badge variant={apiStatus.badgeVariant} title="Backend health status (/health)">
+                    <span className={cn('size-2 rounded-full', apiStatus.dotClass)} />
+                    <span>{apiStatus.label}</span>
+                  </Badge>
+                </div>
+
+                {user && (
+                  <>
+                    <Separator />
+                    <div className="flex items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary ring-1 ring-primary/30">
+                        {userInitial}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {displayName}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleLogout}
+                      disabled={logoutMutation.isPending}
+                      className="min-h-10 w-full justify-center text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      {logoutMutation.isPending ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <LogOut className="size-4" />
+                      )}
+                      <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign out'}</span>
+                    </Button>
+                  </>
+                )}
               </div>
             </SheetContent>
           </Sheet>
@@ -297,6 +355,49 @@ export function AppShell() {
               </>
             )}
           </Button>
+
+          {user && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label="Account menu"
+                  className="hidden max-w-[200px] gap-2 pl-2 lg:inline-flex"
+                >
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[11px] font-semibold text-primary">
+                    {userInitial}
+                  </span>
+                  <span className="truncate text-xs font-medium">{displayName}</span>
+                  <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {displayName}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={logoutMutation.isPending}
+                  onSelect={handleLogout}
+                >
+                  {logoutMutation.isPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <LogOut className="size-4" />
+                  )}
+                  <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign out'}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </header>
 
