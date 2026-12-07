@@ -43,6 +43,13 @@
       "when": 1796558799774,
       "tag": "0005_add_session_revoked_at",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796639147550,
+      "tag": "0006_add_budgets",
+      "breakpoints": true
     }
   ]
 }

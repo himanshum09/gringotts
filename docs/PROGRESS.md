@@ -3,22 +3,22 @@
 > Living state of the project. **Read this first in every new session.** Keep it short (≤ ~120 lines).
 > Update it whenever you finish a change. Domain/architecture reasoning goes in [DECISIONS.md](./DECISIONS.md).
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Status by workspace
 
-| Workspace                  | Status      | Notes                                                                                                                                                                                                              |
-| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/db`              | Ready       | Identity + finance schemas, migrations 0000–0005 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports                                                                                  |
-| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                                                                                                    |
-| `apps/core`                | In progress | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule`, `AccountsModule`, `CategoriesModule`, `TransactionsModule` (CRUD, transfers, atomic balances, monthly summary), unit + e2e passing |
-| `apps/web-app`             | Placeholder | React 19 + Vite 7 rendering `<h1>`. No router/API client/UI                                                                                                                                                        |
-| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                                                                                                     |
+| Workspace                  | Status      | Notes                                                                                                                                                                           |
+| -------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/db`              | Ready       | Identity + finance schemas (incl. `budgets`), migrations 0000–0006 (applied locally), system-category seed, `DbModule`, Drizzle operator re-exports                             |
+| `packages/o11y`            | Ready       | Pino logger (`NestPinoLogger`), request-id middleware, global exception filter, `LoggerFactory`                                                                                 |
+| `apps/core`                | In progress | Config (Zod), `DbModule.forRootAsync`, `O11yModule`, `ClsModule`, `AuthModule`, `AccountsModule`, `CategoriesModule`, `TransactionsModule`, `BudgetsModule`, unit + e2e passing |
+| `apps/web-app`             | Placeholder | React 19 + Vite 7 rendering `<h1>`. No router/API client/UI                                                                                                                     |
+| `eslint-config`/`tsconfig` | Ready       | Shared presets                                                                                                                                                                  |
 
 ## Database (`packages/db`)
 
-- Tables: `user_identities`, `user_auth_accounts`, `sessions`, `financial_accounts`, `transaction_categories`, `transactions`
-- Migrations: `0000` identity → `0001` auth accounts → `0002` financial accounts → `0003` transactions + categories → `0004` category ownership CHECK + transfer pairing → `0005` `sessions.revoked_at` (applied locally)
+- Tables: `user_identities`, `user_auth_accounts`, `sessions`, `financial_accounts`, `transaction_categories`, `transactions`, `budgets`
+- Migrations: `0000` identity → `0001` auth accounts → `0002` financial accounts → `0003` transactions + categories → `0004` category ownership CHECK + transfer pairing → `0005` `sessions.revoked_at` → `0006` `budgets` (applied locally)
 - Seed: `pnpm db:seed` (idempotent, 56 system categories) — `src/seed/system-categories.ts`, tests in `src/seed/__tests__/`
 
 ## Milestones
@@ -35,21 +35,23 @@ _Last updated: 2026-12-06_
 - [x] `AccountsModule`: CRUD (`GET/POST /api/accounts`, `GET/PATCH/DELETE /api/accounts/:id`), soft-archive via `isActive = false`, multi-currency Assets vs Liabilities / Net Worth summary (`GET /api/accounts/summary`), unit + e2e tests
 - [x] `CategoriesModule`: system + user tree/flat listing (`GET /api/categories`), user category CRUD, `403` protection for `isSystem` rows, multi-hop parent cycle detection, unit + e2e tests
 - [x] `TransactionsModule`: income/expense CRUD, filtered/paginated history, paired own-account transfers (`POST /api/transactions/transfers`), atomic balance updates, monthly income/expense/savings & category-wise summary (`GET /api/transactions/summary/monthly`), unit + e2e tests
+- [x] `BudgetsModule`: `budgets` table + migration `0006_add_budgets`, CRUD, real-time spent-vs-remaining progress with parent→subcategory roll-up, multi-currency summary (`GET /api/budgets/summary`), unit + e2e tests
 
 ### Next up — MVP 1.0 Roadmap (in order)
 
-1. [ ] `BudgetsModule` — new DB migration (`budgets` table: monthly limit per category/overall) + CRUD & spent-vs-remaining tracking
-2. [ ] `LoansModule` — new DB migration (`loan_details` table linked to `financial_accounts`: principal, interest rate, EMI amount, tenure, next due date) + CRUD & EMI summary
-3. [ ] Frontend (`apps/web-app`) — router, React Query, fetch wrapper, Vite proxy → Auth → Dashboard / Spending / Budgeting / Debt (Loans & EMIs) / Accounts + collapsible left-hand AI Assistant panel
-4. [ ] **AI Milestone 1 — Tool Use (Priority 1)**: `AssistantModule` (`POST /api/assistant/chat`) calling user-scoped backend tools (monthly summary, category expenses, budgets, loans/EMIs, net worth)
-5. [ ] **AI Milestone 2 — RAG (Priority 2)**: switch Docker Postgres to `pgvector/pgvector:pg17`, add document/chunk vector tables, ingestion + chunking + embeddings + similarity search
-6. [ ] **AI Milestone 3 — Combined Assistant (Priority 3)**: unified Tool Use + RAG multi-step assistant with figures, source citations, and guardrails (no unauthorized actions, non-advisory disclaimers)
+1. [ ] `LoansModule` — new DB migration (`loan_details` table linked to `financial_accounts`: principal, interest rate, EMI amount, tenure, next due date) + CRUD & EMI summary
+2. [ ] Frontend (`apps/web-app`) — router, React Query, fetch wrapper, Vite proxy → Auth → Dashboard / Spending / Budgeting / Debt (Loans & EMIs) / Accounts + collapsible left-hand AI Assistant panel
+3. [ ] **AI Milestone 1 — Tool Use (Priority 1)**: `AssistantModule` (`POST /api/assistant/chat`) calling user-scoped backend tools (monthly summary, category expenses, budgets, loans/EMIs, net worth)
+4. [ ] **AI Milestone 2 — RAG (Priority 2)**: switch Docker Postgres to `pgvector/pgvector:pg17`, add document/chunk vector tables, ingestion + chunking + embeddings + similarity search
+5. [ ] **AI Milestone 3 — Combined Assistant (Priority 3)**: unified Tool Use + RAG multi-step assistant with figures, source citations, and guardrails (no unauthorized actions, non-advisory disclaimers)
 
 ### Known gaps / cleanup
 
-- `packages/o11y` has no unit tests yet; `apps/core` unit tests cover health controller, `ZodValidationPipe`, `AuthService`, `SessionAuthGuard`, `@CurrentUser()`, `AccountsService`, `CategoriesService`, and `TransactionsService`
+- `packages/o11y` has no unit tests yet; `apps/core` unit tests cover health controller, `ZodValidationPipe`, `AuthService`, `SessionAuthGuard`, `@CurrentUser()`, `AccountsService`, `CategoriesService`, `TransactionsService`, and `BudgetsService`
 
 ## Change log (newest first)
+
+- 2026-12-07 — Added `budgets` table + migration `0006_add_budgets` (applied locally) and implemented `BudgetsModule` in `apps/core/src/budgets/` (Controller → Service → `BudgetsRepository`, CRUD, real-time spent-vs-remaining with subcategory roll-up, `on_track`/`warning`/`exceeded` status, `GET /api/budgets/summary`, 92 unit tests + 11 e2e tests passing)
 
 - 2026-12-06 — Implemented `TransactionsModule` in `apps/core/src/transactions/` (Controller → Service → `TransactionsRepository`, shared `common/money.utils.ts`, atomic `AccountsRepository.adjustBalanceByIdAndUser`, paired transfers with 1:1 reciprocity, filtered/paginated history, monthly income/expense/savings & category summary excluding transfers, 78 unit tests + 9 e2e tests passing)
 

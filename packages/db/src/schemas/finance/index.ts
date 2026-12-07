@@ -1,3 +1,4 @@
+export * from './budget';
 export * from './enums';
 export * from './financial-account';
 export * from './relations';

@@ -39,6 +39,12 @@
 - **Net Worth calculation**: Active accounts are grouped by `currency` (never summing across currencies) and aggregated using exact integer-cent `BigInt` math (`accounts.money.ts`) to avoid JS floating-point drift. Assets = `savings_account`, `current_account`, `wallet`, `investment`; Liabilities = `credit_card`, `loan` (stored negative when owed, reported as positive `totalLiabilities = sum(-balance)` so `netWorth = totalAssets - totalLiabilities`).
 - **Ownership isolation**: All single-account lookups/mutations filter by both `id` and `userIdentityId` and return `404 Not Found` when unmatched (never revealing another user's account ID).
 
+### Monthly Budgets (2026-12-07)
+
+- **Schema (`budgets`, migration `0006_add_budgets`)**: `category_id IS NULL` represents an **overall** monthly budget for `(user_identity_id, month, currency)`; non-null `category_id` represents a **category-specific** monthly budget (`ON DELETE CASCADE` so deleting a user category cleanly removes its budget instead of turning it into a colliding overall budget). Uniqueness is enforced via two partial unique indexes (`WHERE category_id IS NULL` and `WHERE category_id IS NOT NULL`), plus CHECKs for `amount > 0` and `month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`.
+- **Spent-vs-remaining calculation**: Counts only `posted`, non-transfer (`transfer_transaction_id IS NULL`) `debit` transactions in that month and currency using exact `BigInt` cents. Category budgets automatically **roll up** spending from all descendant subcategories (e.g., `Restaurants` counts toward a `Food` budget). Status thresholds: `on_track` (< 80%), `warning` (80%–100%), `exceeded` (> 100%).
+- **Endpoints (`/api/budgets`, guarded by `SessionAuthGuard`)**: `GET /` (`?month=YYYY-MM&currency=`), `GET /summary`, `GET /:id`, `POST /` (`201`, duplicate -> `409`), `PATCH /:id` (`200`, `.strict()`, updates `amount` only), `DELETE /:id` (`204`).
+
 ## Auth & sessions (2026-12-06)
 
 - **Endpoints** (`/api/auth`): `POST /register` (`201`, creates `user_identities` + `credentials` `user_auth_accounts` + `sessions` atomically in `db.transaction`, `409` on duplicate normalized email), `POST /login` (`200`, generic `401` for unknown email/wrong password/inactive user to prevent enumeration), `POST /logout` (`204 No Content`, idempotent — revokes session if cookie is valid and clears cookie), `GET /me` (`200`, guarded by `SessionAuthGuard`, returns sanitized user).
