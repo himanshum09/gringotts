@@ -20,9 +20,11 @@ export type FinancialAccountId = Brand<string, 'FinancialAccountId'>;
 export type TransactionCategoryId = Brand<string, 'TransactionCategoryId'>;
 export type TransactionId = Brand<string, 'TransactionId'>;
 export type BudgetId = Brand<string, 'BudgetId'>;
+export type LoanDetailId = Brand<string, 'LoanDetailId'>;
 
 export const toFinancialAccountId = (id: string): FinancialAccountId => id as FinancialAccountId;
 export const toTransactionCategoryId = (id: string): TransactionCategoryId =>
   id as TransactionCategoryId;
 export const toTransactionId = (id: string): TransactionId => id as TransactionId;
 export const toBudgetId = (id: string): BudgetId => id as BudgetId;
+export const toLoanDetailId = (id: string): LoanDetailId => id as LoanDetailId;

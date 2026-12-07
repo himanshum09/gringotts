@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm';
 import { userIdentity } from '../identity/user-identity';
 import { budget } from './budget';
 import { financialAccount } from './financial-account';
+import { loanDetails } from './loan-detail';
 import { transactionCategory } from './transaction-category';
 import { transaction } from './transaction';
 
@@ -12,6 +13,7 @@ export const financialAccountRelations = relations(financialAccount, ({ one, man
   }),
   transactions: many(transaction),
   budgets: many(budget),
+  loanDetail: one(loanDetails),
 }));
 
 export const transactionCategoryRelations = relations(transactionCategory, ({ one, many }) => ({
@@ -32,6 +34,7 @@ export const transactionCategoryRelations = relations(transactionCategory, ({ on
   }),
   transactions: many(transaction),
   budgets: many(budget),
+  loanDetail: one(loanDetails),
 }));
 
 export const transactionRelations = relations(transaction, ({ one }) => ({
@@ -63,5 +66,16 @@ export const budgetRelations = relations(budget, ({ one }) => ({
   category: one(transactionCategory, {
     fields: [budget.categoryId],
     references: [transactionCategory.id],
+  }),
+}));
+
+export const loanDetailsRelations = relations(loanDetails, ({ one }) => ({
+  financialAccount: one(financialAccount, {
+    fields: [loanDetails.financialAccountId],
+    references: [financialAccount.id],
+  }),
+  userIdentity: one(userIdentity, {
+    fields: [loanDetails.userIdentityId],
+    references: [userIdentity.id],
   }),
 }));
