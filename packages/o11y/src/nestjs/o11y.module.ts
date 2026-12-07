@@ -58,6 +58,7 @@ export class O11yModule implements NestModule, OnModuleDestroy {
       module: O11yModule,
       imports: [
         LoggerModule.forRoot({
+          forRoutes: ['{*splat}'],
           pinoHttp: {
             logger,
             autoLogging: {
@@ -81,7 +82,7 @@ export class O11yModule implements NestModule, OnModuleDestroy {
   }
 
   configure(consumer: MiddlewareConsumer): void {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware).forRoutes('{*splat}');
   }
 
   async onModuleDestroy(): Promise<void> {
