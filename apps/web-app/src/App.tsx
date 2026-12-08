@@ -6,6 +6,7 @@ import { PublicOnlyRoute } from '@/features/auth/PublicOnlyRoute';
 import { queryClient } from '@/lib/query-client';
 import { AccountsPage } from '@/pages/AccountsPage';
 import { BudgetingPage } from '@/pages/BudgetingPage';
+import { CategoriesPage } from '@/pages/CategoriesPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DebtPage } from '@/pages/DebtPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -30,6 +31,7 @@ export function App() {
               <Route path="budgeting" element={<BudgetingPage />} />
               <Route path="debt" element={<DebtPage />} />
               <Route path="accounts" element={<AccountsPage />} />
+              <Route path="categories" element={<CategoriesPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

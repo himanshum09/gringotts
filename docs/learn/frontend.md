@@ -256,6 +256,53 @@ In `AccountFormDialog.tsx`, we also use a clean React 19 pattern to reset form f
 
 ---
 
+## 8. Hierarchical Trees, Immutable Filtering & Cycle Prevention (FE-3)
+
+Transaction categories in Fin-Folio are a **tree** (for example, `Food & Dining` → `Groceries` → `Organic`), where each `CategoryTreeNode` has a `children: CategoryTreeNode[]` array returned by `GET /api/categories?view=tree`.
+
+### Recursive Components (`CategoryTreeItem.tsx`)
+
+When you do not know ahead of time how many levels deep a hierarchy goes, you render a **recursive component** — a component that renders itself for each item in `node.children`:
+
+```tsx
+export function CategoryTreeItem({ node, depth = 0, expandedIds, ... }: CategoryTreeItemProps) {
+  const hasChildren = node.children.length > 0;
+  const isExpanded = hasChildren && (forceExpand || expandedIds.has(node.id));
+
+  return (
+    <div role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined}>
+      {/* Row for this category: chevron toggle, name, System/Custom badge, action buttons */}
+      {isExpanded && (
+        <div role="group" className={depth < 4 ? 'ml-3 pl-3 sm:ml-5 sm:pl-6' : 'ml-2 pl-2'}>
+          {node.children.map(child => (
+            <CategoryTreeItem key={child.id} node={child} depth={depth + 1} expandedIds={expandedIds} ... />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+- **Why keep `expandedIds: Set<string>` in `CategoriesPage` instead of local `useState` inside each `CategoryTreeItem`?** Lifting expand/collapse state into a single `Set<string>` in the parent makes **Expand all / Collapse all** trivial (replace the `Set` with `collectExpandableIds(tree)` or `new Set()`), and lets search automatically expand matching branches via `forceExpand={hasSearchQuery}`.
+- **Mobile safety**: Indentation scales gently (`pl-3 sm:pl-6`) and stops adding large left margins after `depth >= 4`, so even deeply nested custom categories never cause horizontal overflow on 360px screens.
+
+### Immutable Tree Filtering (`filterCategoryTree` in `category.utils.ts`)
+
+When the user types `"Groceries"` in the search box, we want to hide unrelated categories **while keeping the ancestor chain** (`Food & Dining` → `Groceries`) so the user still sees where the match lives.
+
+Critically, we **never mutate** the `CategoryTreeNode` objects returned by TanStack Query's cache (`node.children = ...` would corrupt the cached tree for the whole app). Instead, `filterCategoryTree(nodes, query)` returns brand-new shallow copies (`{ ...node, children: matchingChildren }`) while leaving the original cached objects untouched.
+
+### Preventing Parent-Child Cycles (`collectDescendantIds` + `CategorySelect`)
+
+In **Edit** mode (`CategoryFormDialog.tsx`), a user can move a custom category under a different parent (`parentCategoryId`). If `Food` is the parent of `Dining`, setting `Food`'s parent to `Dining` would create an infinite loop (`Food → Dining → Food`).
+
+- In `category.utils.ts`, `collectDescendantIds(categories, category.id)` walks down the edited category's subtree and returns a `Set<string>` containing **the category itself plus all of its descendants**.
+- We pass that `Set` as `excludeIds` to our reusable `CategorySelect` component, which hides those invalid parents before the user can even pick them.
+- **Defense in depth**: The backend (`CategoriesService.assertNoCycle()`) still validates every `PATCH /api/categories/:id` request in case someone calls the API directly with `curl` or a stale tab.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -318,10 +365,13 @@ In `AccountFormDialog.tsx`, we also use a clean React 19 pattern to reset form f
 
 > Returning _"No account found"_ enables **Account Enumeration** (OWASP): attackers can test email lists to discover who has an account in your finance app. Returning the same `401` + `"Invalid email or password"` for both unknown emails and wrong passwords protects user privacy. To prevent typos on signup (like `@gmai.com`), production apps use **Email Verification** (`email_verified = false` + OTP/verification link via Resend/Postmark/SES).
 
+**Q15: When filtering or editing a hierarchical tree in React (like Fin-Folio's `CategoriesPage`), why must you avoid mutating `node.children` directly, and why check for cycles in both the UI and the backend?**
+
+> TanStack Query shares cached object references across components. Mutating `node.children` in place during search filtering would permanently wipe sibling nodes from the cache and break React's shallow reference comparisons. Returning new shallow-copied nodes in `filterCategoryTree` keeps the cache pure. For cycle prevention, hiding `collectDescendantIds(tree, id)` in `CategorySelect` gives instant UX feedback so users never select an invalid parent, while `CategoriesService.assertNoCycle()` on the backend guarantees data integrity against direct API calls or concurrent edits.
+
 ---
 
-## Upcoming Topics (FE-3+)
+## Upcoming Topics (FE-4+)
 
-- **Tree Data & Recursive Components (FE-3)**: Rendering parent/child category trees cleanly.
 - **Cross-Feature Cache Invalidation (FE-4+)**: Invalidating `['accounts']`, `['transactions']`, and `['budgets']` together when recording a transaction or transfer.
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.

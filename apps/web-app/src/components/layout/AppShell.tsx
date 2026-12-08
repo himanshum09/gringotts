@@ -13,6 +13,7 @@ import {
   PieChart,
   Send,
   Sparkles,
+  Tags,
   Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
   { to: '/budgeting', label: 'Budgeting', icon: PieChart, end: false },
   { to: '/debt', label: 'Debt', icon: Landmark, end: false },
   { to: '/accounts', label: 'Accounts', icon: Wallet, end: false },
+  { to: '/categories', label: 'Categories', icon: Tags, end: false },
 ] as const;
 
 const SAMPLE_PROMPTS = [

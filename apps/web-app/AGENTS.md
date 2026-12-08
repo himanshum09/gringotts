@@ -41,13 +41,22 @@ src/
 │   │   ├── AccountCard.tsx            # Dark-theme account card w/ balance, credit limit, Edit/Archive/Restore actions
 │   │   ├── AccountFormDialog.tsx      # Accessible Dialog for Create & Edit account matching backend Zod rules
 │   │   └── ArchiveAccountDialog.tsx   # Soft-archive confirmation Dialog (isActive = false)
-│   └── auth/
-│       ├── auth.types.ts              # AuthUser, LoginRequest, RegisterRequest, AuthRedirectState
-│       ├── auth.api.ts                # getCurrentUser (401 -> null), login, register, logout via apiFetch
-│       ├── useAuth.ts                 # authKeys, useCurrentUser, useLogin, useRegister, useLogout (clears QueryClient)
-│       ├── AuthLoadingScreen.tsx      # Centered dark-theme loading state while verifying session
-│       ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
-│       └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
+│   ├── auth/
+│   │   ├── auth.types.ts              # AuthUser, LoginRequest, RegisterRequest, AuthRedirectState
+│   │   ├── auth.api.ts                # getCurrentUser (401 -> null), login, register, logout via apiFetch
+│   │   ├── useAuth.ts                 # authKeys, useCurrentUser, useLogin, useRegister, useLogout (clears QueryClient)
+│   │   ├── AuthLoadingScreen.tsx      # Centered dark-theme loading state while verifying session
+│   │   ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
+│   │   └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
+│   └── categories/
+│       ├── categories.types.ts        # Category, CategoryTreeNode, CategoryScope, Create/Update payloads
+│       ├── categories.api.ts          # listCategoriesTree, listCategoriesFlat, createCategory, updateCategory, deleteCategory
+│       ├── useCategories.ts           # categoryKeys, useCategoriesTree, useCategoriesFlat, create/update/delete mutations
+│       ├── category.utils.ts          # flattenCategoryTree, collectDescendantIds, filterCategoryTree, countCategories
+│       ├── CategorySelect.tsx         # Reusable indented hierarchical category Select (supports excludeIds, emptyOptionLabel)
+│       ├── CategoryTreeItem.tsx       # Recursive mobile-first tree node (System lock badge, Add subcategory, custom Edit/Delete)
+│       ├── CategoryFormDialog.tsx     # Keyed Create/Edit category Dialog w/ cycle-safe parent CategorySelect & color swatches
+│       └── DeleteCategoryDialog.tsx   # Confirmation Dialog explaining ON DELETE SET NULL for subcategories & transactions
 └── pages/
     ├── LoginPage.tsx                  # /login (mobile-first dark card, validation, ApiError banner)
     ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
@@ -56,6 +65,7 @@ src/
     ├── BudgetingPage.tsx              # /budgeting
     ├── DebtPage.tsx                   # /debt
     ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)
+    ├── CategoriesPage.tsx             # /categories (Summary stats, All/System/Custom scope filter, live search, recursive tree)
     └── NotFoundPage.tsx               # * (404)
 public/                                # Static assets served as-is
 index.html                             # HTML entry point (dark theme class + title)
