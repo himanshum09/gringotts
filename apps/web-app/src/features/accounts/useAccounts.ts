@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { loanKeys } from '@/features/loans/useLoans';
 import {
   archiveAccount,
   createAccount,
@@ -34,7 +35,10 @@ export function useCreateAccount() {
   return useMutation({
     mutationFn: (payload: CreateAccountPayload) => createAccount(payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: loanKeys.all }),
+      ]);
     },
   });
 }
@@ -50,7 +54,10 @@ export function useUpdateAccount() {
   return useMutation({
     mutationFn: ({ id, payload }: UpdateAccountVariables) => updateAccount(id, payload),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: loanKeys.all }),
+      ]);
     },
   });
 }
@@ -61,7 +68,10 @@ export function useArchiveAccount() {
   return useMutation({
     mutationFn: (id: string) => archiveAccount(id),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: loanKeys.all }),
+      ]);
     },
   });
 }

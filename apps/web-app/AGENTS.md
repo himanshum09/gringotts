@@ -36,7 +36,7 @@ src/
 │   ├── accounts/
 │   │   ├── accounts.types.ts          # FinancialAccount, AccountType, payloads, Net Worth summary types + metadata
 │   │   ├── accounts.api.ts            # listAccounts, getAccountsSummary, createAccount, updateAccount, archiveAccount
-│   │   ├── useAccounts.ts             # accountKeys, useAccounts, useAccountsSummary, create/update/archive mutations
+│   │   ├── useAccounts.ts             # accountKeys, useAccounts, useAccountsSummary, create/update/archive mutations (also invalidates loanKeys.all)
 │   │   ├── NetWorthSummary.tsx        # Multi-currency Net Worth / Assets / Liabilities KPI cards
 │   │   ├── AccountCard.tsx            # Dark-theme account card w/ balance, credit limit, Edit/Archive/Restore actions
 │   │   ├── AccountFormDialog.tsx      # Accessible Dialog for Create & Edit account matching backend Zod rules
@@ -65,10 +65,20 @@ src/
 │   │   ├── CategoryTreeItem.tsx       # Recursive mobile-first tree node (System lock badge, Add subcategory, custom Edit/Delete)
 │   │   ├── CategoryFormDialog.tsx     # Keyed Create/Edit category Dialog w/ cycle-safe parent CategorySelect & color swatches
 │   │   └── DeleteCategoryDialog.tsx   # Confirmation Dialog explaining ON DELETE SET NULL for subcategories & transactions
+│   ├── loans/
+│   │   ├── loans.types.ts             # LoanItem, CurrencyLoanSummary, UpcomingLoanDue, LoanSummaryResponse, CRUD payloads
+│   │   ├── loans.api.ts               # listLoans, getLoansSummary, createLoan, updateLoan, deleteLoan
+│   │   ├── useLoans.ts                # loanKeys, useLoans, useLoansSummary, create/update/delete mutations
+│   │   ├── loan.utils.ts              # Timezone-safe YYYY-MM-DD calendar date parsing, getEmiDueStatus, formatShortCalendarDate
+│   │   ├── LoanSummaryCards.tsx       # Multi-currency KPI strip (Outstanding Debt, Monthly EMI, Principal Paid Off, Active Loans)
+│   │   ├── UpcomingEmisCard.tsx       # Chronological upcoming EMI schedule w/ overdue/due-soon/upcoming badges
+│   │   ├── LoanCard.tsx               # Dark-theme loan card w/ interest/tenure, EMI due badge, ARIA repayment bar, principal breakdown
+│   │   ├── LoanFormDialog.tsx         # Keyed Attach/Edit loan details Dialog (unlinked loan-account picker, .strict() diff-only PATCH)
+│   │   └── DeleteLoanDialog.tsx       # Confirmation Dialog explaining underlying financial_accounts row & transactions stay intact
 │   └── transactions/
 │       ├── transactions.types.ts      # Transaction, TransactionFilters, MonthlySummaryResponse, CRUD & transfer payloads
 │       ├── transactions.api.ts        # listTransactions, getMonthlySummary, createTransaction, createTransfer, updateTransaction, deleteTransaction
-│       ├── useTransactions.ts         # transactionKeys, queries & mutations (3-way invalidation: transactionKeys.all + accountKeys.all + budgetKeys.all)
+│       ├── useTransactions.ts         # transactionKeys, queries & mutations (4-way invalidation: transactionKeys + accountKeys + budgetKeys + loanKeys)
 │       ├── transaction.utils.ts       # getCurrentMonthKey, shiftMonthKey, formatMonthLabel
 │       ├── MonthlyOverviewSection.tsx # Month picker, multi-currency KPIs, Recharts category donut chart + ranked legend
 │       ├── TransactionFormDialog.tsx  # Keyed Add/Edit transaction Dialog (.strict() PATCH, transfer leg sync guard)
@@ -81,7 +91,7 @@ src/
     ├── DashboardPage.tsx              # /
     ├── SpendingPage.tsx               # /spending (Monthly overview + Recharts breakdown, responsive filter bar, CRUD & transfer ledger)
     ├── BudgetingPage.tsx              # /budgeting (Month navigator, multi-currency budget KPIs, Overall & Category budget cards, CRUD dialogs)
-    ├── DebtPage.tsx                   # /debt
+    ├── DebtPage.tsx                   # /debt (Multi-currency debt KPIs, upcoming EMIs, loan cards w/ repayment progress, Show archived, CRUD dialogs)
     ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)
     ├── CategoriesPage.tsx             # /categories (Summary stats, All/System/Custom scope filter, live search, recursive tree)
     └── NotFoundPage.tsx               # * (404)

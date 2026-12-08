@@ -418,6 +418,53 @@ In `apps/web-app/src/features/transactions/useTransactions.ts`, every transactio
 
 ---
 
+## 11. 1:1 Linked Domain Views, Timezone-Safe Date Diffs & 4-Way Cache Invalidation (FE-6)
+
+### 1:1 Linked Domain Views (`financial_accounts` + `loan_details`)
+
+In Fin-Folio's database, a loan is split across two tables connected 1:1:
+
+- `financial_accounts` (managed on `/accounts`) stores the account name, currency, `type: 'loan'`, and the live `balance` (negative while debt is owed).
+- `loan_details` (managed on `/debt`) attaches optional EMI metadata — `principalAmount`, `interestRate`, `emiAmount`, `tenureMonths`, `startDate`, and `nextDueDate` — to one `financial_accounts` row via `financialAccountId`.
+
+On `/debt` (`DebtPage.tsx`), we combine `useAccounts(false)` and `useLoans(includeInactive)` to compute `unlinkedLoanAccounts` (active `loan` accounts that do not yet have a `loan_details` row). That lets the UI guide the user cleanly without confusing errors:
+
+- If the user has **zero** `loan` accounts, a banner links straight to `/accounts` to create one first.
+- If the user has **unlinked** `loan` accounts, a banner offers a one-click **Attach details** button that opens `LoanFormDialog` preselected to that account.
+- When removing loan details (`DeleteLoanDialog`), the dialog explicitly explains that deleting `loan_details` only removes the EMI/interest metadata — the underlying `financial_accounts` row and its transactions remain untouched.
+
+### Timezone-Safe `YYYY-MM-DD` Calendar Date Diffs (`loan.utils.ts`)
+
+A classic JavaScript bug is passing a date-only string like `'2026-12-10'` directly into `new Date('2026-12-10')` and formatting or comparing it in local time. ECMAScript parses `YYYY-MM-DD` as **UTC midnight**, which becomes **Dec 9** in US timezones (`UTC-5` to `UTC-8`) — causing off-by-one-day "Overdue" badges and DST (Daylight Saving Time) math errors.
+
+In `apps/web-app/src/features/loans/loan.utils.ts`, `getEmiDueStatus()` avoids timezone drift by converting **both** dates to UTC midnight timestamps before subtracting:
+
+```ts
+// 1. Parse 'YYYY-MM-DD' explicitly into year/month/day integers -> UTC midnight
+const dueUtcMs = Date.UTC(year, month - 1, day);
+
+// 2. Read the user's local calendar date -> UTC midnight
+const todayUtcMs = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+
+// 3. Exact calendar day difference (no DST 23-hour/25-hour day bugs)
+const daysDiff = Math.round((dueUtcMs - todayUtcMs) / 86_400_000);
+```
+
+And when formatting `nextDueDate` for display (`formatShortCalendarDate`), we pass `timeZone: 'UTC'` to `Intl.DateTimeFormat`, so `'2026-12-10'` always renders as `Dec 10, 2026` in every timezone on Earth.
+
+### 4-Way Cross-Feature Cache Invalidation (`useTransactions.ts` & `useAccounts.ts` → `loanKeys.all`)
+
+Because `LoansService` calculates `outstandingBalance`, `paidPrincipal`, and `repaymentProgressPct` directly from `financial_accounts.balance` (which updates whenever a repayment transaction or transfer hits a loan account), every mutation in `apps/web-app/src/features/transactions/useTransactions.ts` now invalidates **four** feature caches in parallel via `Promise.all(...)`:
+
+1. `transactionKeys.all` (`['transactions']`) — ledger rows and monthly spending chart.
+2. `accountKeys.all` (`['accounts']`) — account balances and Net Worth KPIs.
+3. `budgetKeys.all` (`['budgets']`) — monthly budget spent/remaining progress.
+4. `loanKeys.all` (`['loans']`) — loan cards (`useLoans`) and debt summary / upcoming EMIs (`useLoansSummary`).
+
+Likewise, `useAccounts.ts` mutations (`useCreateAccount`, `useUpdateAccount`, `useArchiveAccount`) now invalidate both `accountKeys.all` and `loanKeys.all`, so renaming, archiving, or restoring a Loan account on `/accounts` immediately updates `/debt`.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -492,9 +539,13 @@ In `apps/web-app/src/features/transactions/useTransactions.ts`, every transactio
 
 > Add `role="progressbar"`, `aria-label`, `aria-valuemin={0}`, `aria-valuemax={100}`, `aria-valuenow` clamped to `[0, 100]`, and `aria-valuetext` containing the exact percentage (e.g. `"118.5% used"`). Visually clamp the inner fill `<div>` width with `Math.min(Math.max(percentUsed, 0), 100)` so the bar never overflows its track, while displaying the exact un-clamped `% used` and `"Over by ..."` figures in red (`text-negative`) alongside the bar so both sighted and screen-reader users get accurate over-budget feedback.
 
+**Q18: Why does `new Date('2026-12-10')` cause off-by-one-day bugs in JavaScript, and how do you safely compute calendar-day differences (like "Due in 3d" or "Overdue by 2d")?**
+
+> ECMAScript parses date-only ISO strings (`YYYY-MM-DD`) as **UTC midnight**, so formatting them in a local timezone west of UTC shifts them backward to the previous day, and subtracting local `Date` objects across a Daylight Saving Time transition yields 23-hour or 25-hour days. The safe pattern (used in Fin-Folio's `loan.utils.ts`) is to split `YYYY-MM-DD` into integer `year`, `month`, `day`, convert both the target date and the user's local today `(now.getFullYear(), now.getMonth(), now.getDate())` to UTC midnight via `Date.UTC(...)`, divide the difference by `86_400_000`, and format display dates with `Intl.DateTimeFormat(..., { timeZone: 'UTC' })`.
+
 ---
 
-## Upcoming Topics (FE-6+)
+## Upcoming Topics (FE-7+)
 
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.
 - **Optimistic Updates vs. Refetch-on-Invalidate**: When to update UI before the server responds vs. waiting for atomic backend calculations (like budgets and loan repayment math).
