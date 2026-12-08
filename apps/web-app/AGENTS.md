@@ -48,20 +48,30 @@ src/
 │   │   ├── AuthLoadingScreen.tsx      # Centered dark-theme loading state while verifying session
 │   │   ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
 │   │   └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
-│   └── categories/
-│       ├── categories.types.ts        # Category, CategoryTreeNode, CategoryScope, Create/Update payloads
-│       ├── categories.api.ts          # listCategoriesTree, listCategoriesFlat, createCategory, updateCategory, deleteCategory
-│       ├── useCategories.ts           # categoryKeys, useCategoriesTree, useCategoriesFlat, create/update/delete mutations
-│       ├── category.utils.ts          # flattenCategoryTree, collectDescendantIds, filterCategoryTree, countCategories
-│       ├── CategorySelect.tsx         # Reusable indented hierarchical category Select (supports excludeIds, emptyOptionLabel)
-│       ├── CategoryTreeItem.tsx       # Recursive mobile-first tree node (System lock badge, Add subcategory, custom Edit/Delete)
-│       ├── CategoryFormDialog.tsx     # Keyed Create/Edit category Dialog w/ cycle-safe parent CategorySelect & color swatches
-│       └── DeleteCategoryDialog.tsx   # Confirmation Dialog explaining ON DELETE SET NULL for subcategories & transactions
+│   ├── categories/
+│   │   ├── categories.types.ts        # Category, CategoryTreeNode, CategoryScope, Create/Update payloads
+│   │   ├── categories.api.ts          # listCategoriesTree, listCategoriesFlat, createCategory, updateCategory, deleteCategory
+│   │   ├── useCategories.ts           # categoryKeys, useCategoriesTree, useCategoriesFlat, create/update/delete mutations
+│   │   ├── category.utils.ts          # flattenCategoryTree, collectDescendantIds, filterCategoryTree, countCategories
+│   │   ├── CategorySelect.tsx         # Reusable indented hierarchical category Select (supports excludeIds, emptyOptionLabel)
+│   │   ├── CategoryTreeItem.tsx       # Recursive mobile-first tree node (System lock badge, Add subcategory, custom Edit/Delete)
+│   │   ├── CategoryFormDialog.tsx     # Keyed Create/Edit category Dialog w/ cycle-safe parent CategorySelect & color swatches
+│   │   └── DeleteCategoryDialog.tsx   # Confirmation Dialog explaining ON DELETE SET NULL for subcategories & transactions
+│   └── transactions/
+│       ├── transactions.types.ts      # Transaction, TransactionFilters, MonthlySummaryResponse, CRUD & transfer payloads
+│       ├── transactions.api.ts        # listTransactions, getMonthlySummary, createTransaction, createTransfer, updateTransaction, deleteTransaction
+│       ├── useTransactions.ts         # transactionKeys, queries & mutations (cross-feature invalidation of transactionKeys.all + accountKeys.all)
+│       ├── transaction.utils.ts       # getCurrentMonthKey, shiftMonthKey, formatMonthLabel
+│       ├── MonthlyOverviewSection.tsx # Month picker, multi-currency KPIs, Recharts category donut chart + ranked legend
+│       ├── TransactionFormDialog.tsx  # Keyed Add/Edit transaction Dialog (.strict() PATCH, transfer leg sync guard)
+│       ├── TransferFormDialog.tsx     # Keyed own-account transfer Dialog w/ same-currency validation
+│       ├── DeleteTransactionDialog.tsx # Confirmation Dialog explaining posted balance reversal & paired transfer deletion
+│       └── TransactionList.tsx        # Responsive ledger: mobile stacked cards (< md), desktop dark table (md+), pagination
 └── pages/
     ├── LoginPage.tsx                  # /login (mobile-first dark card, validation, ApiError banner)
     ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
     ├── DashboardPage.tsx              # /
-    ├── SpendingPage.tsx               # /spending
+    ├── SpendingPage.tsx               # /spending (Monthly overview + Recharts breakdown, responsive filter bar, CRUD & transfer ledger)
     ├── BudgetingPage.tsx              # /budgeting
     ├── DebtPage.tsx                   # /debt
     ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)

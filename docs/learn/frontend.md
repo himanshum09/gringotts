@@ -303,6 +303,66 @@ In **Edit** mode (`CategoryFormDialog.tsx`), a user can move a custom category u
 
 ---
 
+## 9. Cross-Feature Cache Invalidation, Recharts, & Responsive Tables (`features/transactions/` — FE-4)
+
+### Cross-Feature Cache Invalidation (`useTransactions.ts`)
+
+In Fin-Folio, creating, editing, or deleting a posted transaction — or recording an own-account transfer — does not just change the `transactions` table. The NestJS backend (`TransactionsService`) also atomically updates `financial_accounts.balance` inside the same PostgreSQL transaction.
+
+If `useCreateTransaction()` only invalidated `transactionKeys.all`, the Spending page would show the new expense while `/accounts` (and the Net Worth summary) would still display **stale balances** from TanStack Query's cache until `staleTime` expired.
+
+To keep both features 100% in sync, every mutation in `apps/web-app/src/features/transactions/useTransactions.ts` invalidates **both** query key prefixes in parallel:
+
+```ts
+export function useCreateTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateTransactionPayload) => createTransaction(payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+      ]);
+    },
+  });
+}
+```
+
+- Because `transactionKeys.all` (`['transactions']`) is a prefix of both `transactionKeys.list(filters)` and `transactionKeys.monthlySummary(month)`, invalidating it refreshes both the paginated ledger and the monthly KPI/chart summary.
+- Invalidating `accountKeys.all` (`['accounts']`) refreshes both `useAccounts()` (account balances in dropdowns and `/accounts`) and `useAccountsSummary()` (multi-currency Net Worth cards).
+
+### Responsive Charts with `recharts` (`MonthlyOverviewSection.tsx`)
+
+Charts render as SVG elements whose width and height must be known at render time. Hardcoding `<PieChart width={320} height={240}>` breaks on narrow 360px phones or wide desktop cards.
+
+In `MonthlyOverviewSection.tsx`, we wrap `<PieChart>` inside Recharts' `<ResponsiveContainer width="100%" height="100%">`, placed inside a parent container with an **explicit height** and `min-w-0`:
+
+```tsx
+<div className="h-56 w-full min-w-0 lg:col-span-5">
+  <ResponsiveContainer width="100%" height="100%">
+    <PieChart>
+      <Pie data={slices} dataKey="value" nameKey="name" innerRadius={56} outerRadius={88} />
+      <Tooltip content={<ExpenseChartTooltip />} />
+    </PieChart>
+  </ResponsiveContainer>
+</div>
+```
+
+- **Why the parent needs `h-56` and `min-w-0`**: `ResponsiveContainer` uses a `ResizeObserver` to measure its parent. Without a fixed height (like `h-56`), the parent collapses to `0px` tall and the chart disappears. Inside CSS Grid/Flexbox, `min-w-0` allows the chart column to shrink cleanly on mobile instead of overflowing past 360px.
+- **Recharts v3 slice colors**: Instead of the deprecated `<Cell>` component, Recharts v3 reads the `fill` property directly from each object in the `slices` data array.
+
+### Mobile Stacked Cards vs. Desktop Table (`TransactionList.tsx`)
+
+A 7-column financial table (`Date | Description | Account | Category | Status | Amount | Actions`) is comfortable on desktop (`md+`) but forces awkward horizontal scrolling on a 360px phone.
+
+Rather than squeezing tiny text into a mobile table, `TransactionList.tsx` renders **two tailored layouts** from the same `transactions` array using Tailwind responsive visibility classes:
+
+- **Mobile (`< md`, `md:hidden`)**: Stacked `Card` items showing the description/payee, signed amount, account + date, status/transfer/category badges, and full-width touch-friendly Edit/Delete buttons (`min-h-9`).
+- **Desktop (`md+`, `hidden md:block`)**: A scannable dark `<table>` with right-aligned `tabular-nums` amounts and compact icon action buttons.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -369,9 +429,13 @@ In **Edit** mode (`CategoryFormDialog.tsx`), a user can move a custom category u
 
 > TanStack Query shares cached object references across components. Mutating `node.children` in place during search filtering would permanently wipe sibling nodes from the cache and break React's shallow reference comparisons. Returning new shallow-copied nodes in `filterCategoryTree` keeps the cache pure. For cycle prevention, hiding `collectDescendantIds(tree, id)` in `CategorySelect` gives instant UX feedback so users never select an invalid parent, while `CategoriesService.assertNoCycle()` on the backend guarantees data integrity against direct API calls or concurrent edits.
 
+**Q16: In TanStack Query, what is cross-feature cache invalidation, and why does `ResponsiveContainer` in Recharts need a parent with an explicit height and `min-w-0`?**
+
+> **Cross-feature cache invalidation** means invalidating query keys from _other_ domains affected by a mutation's side effects — in Fin-Folio, every transaction/transfer mutation invalidates both `transactionKeys.all` (`['transactions']`) and `accountKeys.all` (`['accounts']`) via `Promise.all(...)` because posted transactions atomically change account balances and Net Worth on the backend. For Recharts, `<ResponsiveContainer width="100%" height="100%">` measures its parent via `ResizeObserver`; without an explicit height (e.g., `h-56`), the parent collapses to `0px` and renders nothing, and without `min-w-0` inside a CSS Grid/Flex parent, the SVG can refuse to shrink and trigger horizontal overflow on 360px mobile screens.
+
 ---
 
-## Upcoming Topics (FE-4+)
+## Upcoming Topics (FE-5+)
 
-- **Cross-Feature Cache Invalidation (FE-4+)**: Invalidating `['accounts']`, `['transactions']`, and `['budgets']` together when recording a transaction or transfer.
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.
+- **Optimistic Updates vs. Refetch-on-Invalidate**: When to update UI before the server responds vs. waiting for atomic backend calculations (like budgets and loan repayment math).
