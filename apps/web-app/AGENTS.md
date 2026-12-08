@@ -48,6 +48,14 @@ src/
 │   │   ├── AuthLoadingScreen.tsx      # Centered dark-theme loading state while verifying session
 │   │   ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
 │   │   └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
+│   ├── budgets/
+│   │   ├── budgets.types.ts           # BudgetStatus, BudgetProgressItem, CurrencyBudgetSummary, BudgetsSummaryResponse, CRUD payloads
+│   │   ├── budgets.api.ts             # listBudgets, getBudgetsSummary, createBudget, updateBudget, deleteBudget
+│   │   ├── useBudgets.ts              # budgetKeys, useBudgets, useBudgetsSummary, create/update/delete mutations
+│   │   ├── BudgetSummaryCards.tsx     # Multi-currency KPI strip (Total Budgeted, Total Spent, Remaining/Over Budget, Health Breakdown)
+│   │   ├── BudgetCard.tsx             # Dark-theme card w/ status badge, accessible ARIA progress bar, spent/remaining, Edit/Delete
+│   │   ├── BudgetFormDialog.tsx       # Keyed Create/Edit budget Dialog (strict amount-only PATCH in edit mode, 409 conflict banner)
+│   │   └── DeleteBudgetDialog.tsx     # Confirmation Dialog explaining transactions remain untouched
 │   ├── categories/
 │   │   ├── categories.types.ts        # Category, CategoryTreeNode, CategoryScope, Create/Update payloads
 │   │   ├── categories.api.ts          # listCategoriesTree, listCategoriesFlat, createCategory, updateCategory, deleteCategory
@@ -60,7 +68,7 @@ src/
 │   └── transactions/
 │       ├── transactions.types.ts      # Transaction, TransactionFilters, MonthlySummaryResponse, CRUD & transfer payloads
 │       ├── transactions.api.ts        # listTransactions, getMonthlySummary, createTransaction, createTransfer, updateTransaction, deleteTransaction
-│       ├── useTransactions.ts         # transactionKeys, queries & mutations (cross-feature invalidation of transactionKeys.all + accountKeys.all)
+│       ├── useTransactions.ts         # transactionKeys, queries & mutations (3-way invalidation: transactionKeys.all + accountKeys.all + budgetKeys.all)
 │       ├── transaction.utils.ts       # getCurrentMonthKey, shiftMonthKey, formatMonthLabel
 │       ├── MonthlyOverviewSection.tsx # Month picker, multi-currency KPIs, Recharts category donut chart + ranked legend
 │       ├── TransactionFormDialog.tsx  # Keyed Add/Edit transaction Dialog (.strict() PATCH, transfer leg sync guard)
@@ -72,7 +80,7 @@ src/
     ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
     ├── DashboardPage.tsx              # /
     ├── SpendingPage.tsx               # /spending (Monthly overview + Recharts breakdown, responsive filter bar, CRUD & transfer ledger)
-    ├── BudgetingPage.tsx              # /budgeting
+    ├── BudgetingPage.tsx              # /budgeting (Month navigator, multi-currency budget KPIs, Overall & Category budget cards, CRUD dialogs)
     ├── DebtPage.tsx                   # /debt
     ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)
     ├── CategoriesPage.tsx             # /categories (Summary stats, All/System/Custom scope filter, live search, recursive tree)

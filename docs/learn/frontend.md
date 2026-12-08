@@ -363,6 +363,61 @@ Rather than squeezing tiny text into a mobile table, `TransactionList.tsx` rende
 
 ---
 
+## 10. Monthly Budgeting: Accessible Progress Bars & 3-Way Cache Invalidation (FE-5)
+
+### Accessible ARIA Progress Bars (`BudgetCard.tsx`)
+
+A progress bar built only from nested `<div>` elements is invisible to screen readers unless you add the standard WAI-ARIA `progressbar` attributes:
+
+- `role="progressbar"` tells assistive technology this container represents progress toward a target.
+- `aria-label` names _which_ budget the bar belongs to (for example, `"Groceries budget progress"`).
+- `aria-valuemin={0}` and `aria-valuemax={100}` define the numeric range.
+- `aria-valuenow` gives the current numeric value inside `[0, 100]`.
+- `aria-valuetext` lets you provide a human-friendly spoken string (for example, `"118.5% used"`), which is especially important when spending exceeds 100% of the budget.
+
+### Clamping Visual Bar Widths vs. Showing Exact Percentages
+
+In `BudgetCard.tsx`, the backend (`BudgetsService`) returns `percentUsed` as an exact number that can exceed `100` (for example, `118.5` when you spent \$592.50 against a \$500.00 limit). If you passed `style={{ width: '118.5%' }}` directly to the inner fill `<div>`, the bar would overflow outside its track (or require clipping that hides intent).
+
+Instead, we **separate visual width from displayed data**:
+
+```tsx
+const clampedPercent = Math.min(Math.max(budget.percentUsed, 0), 100);
+const formattedPercent = `${budget.percentUsed.toFixed(1)}%`;
+
+<div
+  role="progressbar"
+  aria-label={`${scopeTitle} budget progress`}
+  aria-valuemin={0}
+  aria-valuemax={100}
+  aria-valuenow={Math.round(clampedPercent)}
+  aria-valuetext={`${formattedPercent} used`}
+  className="h-2.5 w-full overflow-hidden rounded-full bg-secondary"
+>
+  <div
+    className={cn('h-full rounded-full transition-[width] duration-300', statusMeta.barClassName)}
+    style={{ width: `${String(clampedPercent)}%` }}
+  />
+</div>;
+```
+
+- The visual fill bar is clamped to `0%–100%` (`bg-positive` under 80%, `bg-warning` at 80–100%, `bg-negative` above 100%).
+- Meanwhile, the visible label (`118.5% used`), `aria-valuetext`, and the `"Over by ..."` amount still show the exact un-clamped numbers so users immediately see how far over budget they are.
+
+### 3-Way Cross-Feature Cache Invalidation (`useTransactions.ts` → `budgetKeys.all`)
+
+Budgets in Fin-Folio do not store a separate `spent` column in PostgreSQL — `BudgetsService` computes `spent`, `remaining`, `percentUsed`, and `status` in real time from posted non-transfer `debit` transactions (including parent → subcategory roll-ups).
+
+That means adding, editing, or deleting a transaction on `/spending` now affects **three** separate frontend features at once:
+
+1. `transactionKeys.all` (`['transactions']`) — the transaction list and monthly spending donut chart.
+2. `accountKeys.all` (`['accounts']`) — account balances and Net Worth KPIs.
+3. `budgetKeys.all` (`['budgets']`) — monthly budget cards (`useBudgets`) and the multi-currency KPI strip (`useBudgetsSummary`).
+
+In `apps/web-app/src/features/transactions/useTransactions.ts`, every transaction mutation invalidates all three prefixes together via `Promise.all(...)`, so navigating to `/budgeting` right after logging an expense always reflects live spending with zero manual refresh.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -433,9 +488,13 @@ Rather than squeezing tiny text into a mobile table, `TransactionList.tsx` rende
 
 > **Cross-feature cache invalidation** means invalidating query keys from _other_ domains affected by a mutation's side effects — in Fin-Folio, every transaction/transfer mutation invalidates both `transactionKeys.all` (`['transactions']`) and `accountKeys.all` (`['accounts']`) via `Promise.all(...)` because posted transactions atomically change account balances and Net Worth on the backend. For Recharts, `<ResponsiveContainer width="100%" height="100%">` measures its parent via `ResizeObserver`; without an explicit height (e.g., `h-56`), the parent collapses to `0px` and renders nothing, and without `min-w-0` inside a CSS Grid/Flex parent, the SVG can refuse to shrink and trigger horizontal overflow on 360px mobile screens.
 
+**Q17: How do you build an accessible custom progress bar in React when a percentage can exceed 100% (such as an exceeded monthly budget)?**
+
+> Add `role="progressbar"`, `aria-label`, `aria-valuemin={0}`, `aria-valuemax={100}`, `aria-valuenow` clamped to `[0, 100]`, and `aria-valuetext` containing the exact percentage (e.g. `"118.5% used"`). Visually clamp the inner fill `<div>` width with `Math.min(Math.max(percentUsed, 0), 100)` so the bar never overflows its track, while displaying the exact un-clamped `% used` and `"Over by ..."` figures in red (`text-negative`) alongside the bar so both sighted and screen-reader users get accurate over-budget feedback.
+
 ---
 
-## Upcoming Topics (FE-5+)
+## Upcoming Topics (FE-6+)
 
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.
 - **Optimistic Updates vs. Refetch-on-Invalidate**: When to update UI before the server responds vs. waiting for atomic backend calculations (like budgets and loan repayment math).

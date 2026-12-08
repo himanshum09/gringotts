@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { accountKeys } from '@/features/accounts/useAccounts';
+import { budgetKeys } from '@/features/budgets/useBudgets';
 import {
   createTransaction,
   createTransfer,
@@ -44,6 +45,7 @@ export function useCreateTransaction() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
         queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]);
     },
   });
@@ -58,6 +60,7 @@ export function useCreateTransfer() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
         queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]);
     },
   });
@@ -77,6 +80,7 @@ export function useUpdateTransaction() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
         queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]);
     },
   });
@@ -91,6 +95,7 @@ export function useDeleteTransaction() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
         queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]);
     },
   });
