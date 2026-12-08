@@ -14,6 +14,7 @@ src/
 ├── index.css                          # Tailwind CSS v4 + tw-animate-css + dark @theme inline tokens
 ├── lib/
 │   ├── api-client.ts                  # Typed apiFetch<T>() wrapper, ApiError, checkApiHealth()
+│   ├── format.ts                      # formatCurrency() via Intl.NumberFormat with fallback
 │   ├── query-client.ts                # Shared TanStack QueryClient (staleTime, smart retry)
 │   └── utils.ts                       # cn() helper (clsx + tailwind-merge)
 ├── components/
@@ -21,15 +22,25 @@ src/
 │   │   ├── badge.tsx
 │   │   ├── button.tsx
 │   │   ├── card.tsx
+│   │   ├── dialog.tsx
 │   │   ├── dropdown-menu.tsx
 │   │   ├── input.tsx
 │   │   ├── label.tsx
+│   │   ├── select.tsx
 │   │   ├── separator.tsx
 │   │   └── sheet.tsx
 │   └── layout/
 │       ├── AppShell.tsx               # Mobile-first shell: Sheet nav/AI drawers + user menu/Sign out (< lg), docked AI sidebar + user dropdown (lg+), <Outlet />
 │       └── PagePlaceholder.tsx        # Shared placeholder layout for upcoming milestones
 ├── features/
+│   ├── accounts/
+│   │   ├── accounts.types.ts          # FinancialAccount, AccountType, payloads, Net Worth summary types + metadata
+│   │   ├── accounts.api.ts            # listAccounts, getAccountsSummary, createAccount, updateAccount, archiveAccount
+│   │   ├── useAccounts.ts             # accountKeys, useAccounts, useAccountsSummary, create/update/archive mutations
+│   │   ├── NetWorthSummary.tsx        # Multi-currency Net Worth / Assets / Liabilities KPI cards
+│   │   ├── AccountCard.tsx            # Dark-theme account card w/ balance, credit limit, Edit/Archive/Restore actions
+│   │   ├── AccountFormDialog.tsx      # Accessible Dialog for Create & Edit account matching backend Zod rules
+│   │   └── ArchiveAccountDialog.tsx   # Soft-archive confirmation Dialog (isActive = false)
 │   └── auth/
 │       ├── auth.types.ts              # AuthUser, LoginRequest, RegisterRequest, AuthRedirectState
 │       ├── auth.api.ts                # getCurrentUser (401 -> null), login, register, logout via apiFetch
@@ -44,7 +55,7 @@ src/
     ├── SpendingPage.tsx               # /spending
     ├── BudgetingPage.tsx              # /budgeting
     ├── DebtPage.tsx                   # /debt
-    ├── AccountsPage.tsx               # /accounts
+    ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)
     └── NotFoundPage.tsx               # * (404)
 public/                                # Static assets served as-is
 index.html                             # HTML entry point (dark theme class + title)

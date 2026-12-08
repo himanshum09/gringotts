@@ -205,6 +205,57 @@ onSuccess: () => {
 
 ---
 
+## 7. Cache Invalidation After Mutations, `Intl.NumberFormat` & Accessible Modals (FE-2)
+
+### Refreshing multiple screens automatically with `queryClient.invalidateQueries`
+
+On the Accounts page (`apps/web-app/src/pages/AccountsPage.tsx`), two separate API queries power the UI at the same time:
+
+1. `useAccounts(showArchived)` → fetches `GET /api/accounts` under key `['accounts', 'list', { includeInactive }]`.
+2. `useAccountsSummary()` → fetches `GET /api/accounts/summary` under key `['accounts', 'summary']`.
+
+When a user creates, edits, archives, or restores an account, **both** the account list and the Net Worth summary cards are now out of date. Instead of manually updating two separate `useState` arrays, `apps/web-app/src/features/accounts/useAccounts.ts` organizes query keys in a hierarchy (`accountKeys`):
+
+```ts
+export const accountKeys = {
+  all: ['accounts'] as const,
+  list: (includeInactive: boolean) => ['accounts', 'list', { includeInactive }] as const,
+  summary: () => ['accounts', 'summary'] as const,
+};
+```
+
+Every write hook (`useCreateAccount`, `useUpdateAccount`, `useArchiveAccount`) runs one line in `onSuccess`:
+
+```ts
+await queryClient.invalidateQueries({ queryKey: accountKeys.all });
+```
+
+Because TanStack Query matches query keys **by prefix**, invalidating `['accounts']` automatically marks **every** query starting with `'accounts'` as stale — both active/archived lists (`['accounts', 'list', ...]`) and the Net Worth summary (`['accounts', 'summary']`) — and refetches any active ones in the background so the entire page stays in sync with PostgreSQL.
+
+### Formatting money safely with `Intl.NumberFormat` (`src/lib/format.ts`)
+
+Our backend stores money as exact decimal strings (like `"1250.50"` or `"-450.00"`) alongside a 3-letter ISO currency code (`"USD"`, `"INR"`, `"EUR"`). Rather than hardcoding `"$" + amount`, `formatCurrency(amount, currency)` uses the browser's built-in **`Intl.NumberFormat`** API:
+
+```ts
+new Intl.NumberFormat(undefined, {
+  style: 'currency',
+  currency: normalizedCurrency,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}).format(numericAmount);
+```
+
+- Passing `undefined` as the locale automatically respects the user's browser locale for thousands separators and symbol placement (`$1,250.50`, `₹1,250.50`, `€1,250.50`).
+- Wrapping it in `try/catch` ensures that even if an unusual currency code slips through, the UI gracefully falls back to `CODE 1,250.50` instead of crashing the React tree.
+
+### Accessible Modals with `@radix-ui/react-dialog` (`Dialog` + `AccountFormDialog`)
+
+Our `Dialog` primitive (`apps/web-app/src/components/ui/dialog.tsx`) wraps **`@radix-ui/react-dialog`** — the same headless engine behind `Sheet`, but centered on screen with responsive sizing (`w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto`) so forms remain scrollable and never overflow on 360px phones.
+
+In `AccountFormDialog.tsx`, we also use a clean React 19 pattern to reset form fields when switching between **Create** and **Edit** mode: instead of resetting state inside a `useEffect`, we mount an inner `<AccountFormBody key={account ? account.id : 'create'} />` only while `open` is `true`. Changing the `key` tells React to create a fresh component instance with clean initial state and zero extra re-render effects.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -239,9 +290,38 @@ onSuccess: () => {
 
 > TanStack Query keeps fetched server responses (like bank balances, transactions, and loan details) in an in-memory cache for the lifetime of the browser tab. Clearing only `['auth', 'me']` leaves private data from the previous user sitting in memory, which could flash on screen if another user signs in on the same device. `queryClient.clear()` guarantees a clean slate between sessions.
 
+**Q9: How does hierarchical query key prefix invalidation work in TanStack Query?**
+
+> Query keys are arrays ordered from general to specific — e.g. `['accounts']` → `['accounts', 'list', { includeInactive: false }]` and `['accounts', 'summary']`. Calling `queryClient.invalidateQueries({ queryKey: ['accounts'] })` matches by prefix, so one invalidation refreshes both the accounts list and the Net Worth summary without having to track every individual query key in every mutation.
+
+**Q10: Why mount a keyed inner form component inside a modal instead of resetting form `useState` inside a `useEffect`?**
+
+> Calling `setState` inside a `useEffect` whenever a `prop` changes causes an extra render pass (first rendering stale data from the previous item, then flashing the new data) and triggers React 19's `react-hooks/set-state-in-effect` warning. Giving the inner form component a `key` (such as `account?.id ?? 'create'`) lets React cleanly unmount the old form and initialize fresh state on the very first render.
+
+**Q11: What is the difference between `useQuery`, `useMutation`, and `useQueryClient` — and why split `onSuccess` between `useLogin` and `LoginPage`?**
+
+> - **`useQuery`** is for reading server data (`GET`); it runs automatically on mount and caches results under a `queryKey`.
+> - **`useMutation`** is for writing server data (`POST`/`PATCH`/`DELETE`); it only runs when you call `mutate(...)`.
+> - **`useQueryClient`** gives you access to the shared `queryClient` cache (`setQueryData`, `invalidateQueries`, `clear`).
+>
+> In `useLogin`, `onSuccess` writes the returned `AuthUser` into the cache (`queryClient.setQueryData(authKeys.me, user)`). In `LoginPage`, the per-call `onSuccess` handles UI navigation (`navigate(redirectTo, { replace: true })`). Splitting them keeps **cache/data logic** inside the hook and **UI/routing logic** inside the page.
+
+**Q12: Why use TanStack Query + native `fetch` (`apiFetch`) instead of Redux Toolkit + Axios?**
+
+> About 90% of Fin-Folio's state is **server state** (accounts, transactions, budgets, loans) stored in PostgreSQL — TanStack Query handles caching, loading/error states, and refetching with far less boilerplate than Redux slices + thunks, while local `useState` / URL params handle the remaining UI state. For HTTP, native `fetch` wrapped in `apiFetch` adds zero bundle weight, supports `credentials: 'include'` for our `HttpOnly` `fin_folio_sid` cookie, and natively supports `ReadableStream` for streaming LLM tokens in the AI Finance Assistant later.
+
+**Q13: Does JavaScript have tuples, and what does `as const` do in `accountKeys`?**
+
+> Runtime JavaScript only has regular `Array`s (unlike Python's runtime `tuple`). **Tuples exist only in TypeScript at compile time** — a fixed-length array with an exact type at each index. Without `as const`, TypeScript **widens** `['accounts', 'summary']` to `string[]` (assuming you might `.push()` to it). Adding `as const` locks it to the immutable literal tuple `readonly ['accounts', 'summary']`, preventing accidental mutation and giving TanStack Query exact key types.
+
+**Q14: Why does `POST /api/auth/login` return `"Invalid email or password"` even when an email isn't registered?**
+
+> Returning _"No account found"_ enables **Account Enumeration** (OWASP): attackers can test email lists to discover who has an account in your finance app. Returning the same `401` + `"Invalid email or password"` for both unknown emails and wrong passwords protects user privacy. To prevent typos on signup (like `@gmai.com`), production apps use **Email Verification** (`email_verified = false` + OTP/verification link via Resend/Postmark/SES).
+
 ---
 
-## Upcoming Topics (FE-2+)
+## Upcoming Topics (FE-3+)
 
-- **Cache Invalidation & Mutations (FE-2+)**: Invalidating `['accounts']` and `['transactions']` after creating a transaction or transfer.
+- **Tree Data & Recursive Components (FE-3)**: Rendering parent/child category trees cleanly.
+- **Cross-Feature Cache Invalidation (FE-4+)**: Invalidating `['accounts']`, `['transactions']`, and `['budgets']` together when recording a transaction or transfer.
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.

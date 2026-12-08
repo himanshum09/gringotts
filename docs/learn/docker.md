@@ -57,3 +57,7 @@ docker compose down -v            # Remove containers AND volumes (wipes DB!)
   The official `postgres` entrypoint only runs initialization scripts when `/var/lib/postgresql/data` is empty. Once the named volume is populated, changing `POSTGRES_DB`/`POSTGRES_PASSWORD` has no effect unless you recreate the volume (`down -v`).
 - **What is a Docker healthcheck and why use it?**
   A container being "running" doesn't mean the app inside is ready to accept connections. `pg_isready` lets Docker (and `depends_on: condition: service_healthy`) know Postgres is actually accepting queries.
+
+- **How do you completely wipe and reset a Docker Postgres database vs wiping only user rows?**
+  - **Full clean reset**: `docker compose down -v` stops `fin-folio-db` and deletes the named volume `fin-folio-db-data` (the `-v` flag removes volumes), then `pnpm run setup` recreates the container, runs migrations `0000`–`0007`, and re-seeds the 56 system categories. _(Use `pnpm run setup`, not `pnpm setup` — `pnpm setup` is a built-in pnpm CLI command.)_
+  - **Fast user-data wipe only**: `docker exec fin-folio-db psql -U finfolio -d finfolio -c "DELETE FROM user_identities;"` removes all users and cascades to their accounts/transactions/budgets/loans while keeping the 56 seeded system categories (`user_identity_id IS NULL`). Avoid `TRUNCATE TABLE user_identities CASCADE` here, because PostgreSQL `TRUNCATE ... CASCADE` empties entire referencing tables including the system categories.
