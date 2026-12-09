@@ -2,6 +2,37 @@
 
 > Living guide for Fin-Folio's AI Finance Copilot (Step 5).
 
+## 0. What Is an LLM & What Is an LLM Provider?
+
+### What is an LLM (Large Language Model)?
+
+An **LLM** is an AI model trained on massive amounts of text so it can understand human language, reason over instructions, and generate replies.
+
+In Fin-Folio, the LLM does **not** directly touch PostgreSQL or do your financial math. Instead, it acts as the **natural-language brain** inside our NestJS backend (`apps/core` → `AssistantModule`):
+
+- The user types plain English in the React sidebar (`apps/web-app`), like _"How much did I spend on food this month?"_.
+- Our NestJS backend sends that question + a list of safe backend tools to the LLM.
+- The LLM decides which tool to call (for example, `get_monthly_summary`), our backend runs the exact PostgreSQL query, and the LLM turns those exact numbers into a clear, human-friendly reply.
+
+### What is an LLM Provider?
+
+Running a frontier LLM requires huge GPU clusters. An **LLM Provider** is the company (or local runner) that hosts the model and gives your backend an **HTTP API + SDK + API key** to talk to it.
+
+Think of it like a database host or payment gateway (e.g., Stripe):
+
+- **Model** = the AI brain itself (e.g., `gemini-2.5-flash`, `gpt-4o-mini`, `claude-3-5-haiku`).
+- **Provider** = the platform serving that model over an API (Google, OpenAI, Anthropic, or Ollama on your own Mac).
+- **In Fin-Folio**, we will wrap the provider behind a clean TypeScript interface (e.g., `LlmProvider`) in `AssistantModule` so we can swap providers later by changing one adapter + env variable without rewriting our tools or frontend.
+
+### Comparing Providers for Fin-Folio MVP 1.0
+
+| Provider                            | Example Models                          | Tool Use                       | Embeddings (for RAG)                                     | Cost / Free Tier                                                | Best For                                                                                                         |
+| ----------------------------------- | --------------------------------------- | ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Google Gemini** (`@google/genai`) | `gemini-2.5-flash`                      | Strong                         | Built-in (`text-embedding-004` / `gemini-embedding-001`) | Free tier via Google AI Studio (no credit card needed to start) | **Best all-around for Fin-Folio MVP** — 1 SDK + 1 API key covers both Milestone 1 (Tool Use) & Milestone 2 (RAG) |
+| **OpenAI** (`openai`)               | `gpt-4o-mini`, `gpt-4.1-mini`           | Industry standard              | Built-in (`text-embedding-3-small`)                      | Pay-as-you-go (requires prepaid credits, very cheap per call)   | Most common in production job descriptions & tutorials                                                           |
+| **Anthropic** (`@anthropic-ai/sdk`) | `claude-haiku-4-5`, `claude-sonnet-4-5` | Excellent reasoning            | None (need a 2nd provider for RAG embeddings)            | Pay-as-you-go                                                   | Complex reasoning, but requires a separate embeddings provider for Milestone 2                                   |
+| **Ollama** (local)                  | `llama3.1`, `qwen2.5`                   | Decent (depends on model size) | Local (`nomic-embed-text`)                               | 100% free, runs offline on your Mac                             | Privacy / offline dev, but needs strong RAM/GPU and cannot deploy cheaply to cloud servers                       |
+
 ## 1. Tool-Use (Function Calling) vs RAG
 
 | Dimension         | Tool-Use (Function Calling)                                                                               | RAG (Retrieval-Augmented Generation)                                                               |
