@@ -65,6 +65,12 @@ src/
 │   │   ├── CategoryTreeItem.tsx       # Recursive mobile-first tree node (System lock badge, Add subcategory, custom Edit/Delete)
 │   │   ├── CategoryFormDialog.tsx     # Keyed Create/Edit category Dialog w/ cycle-safe parent CategorySelect & color swatches
 │   │   └── DeleteCategoryDialog.tsx   # Confirmation Dialog explaining ON DELETE SET NULL for subcategories & transactions
+│   ├── dashboard/
+│   │   ├── DashboardKpiStrip.tsx      # 4-card KPI strip (Net Worth, Monthly Income, Monthly Expenses, Net Savings + Savings Rate) w/ independent loading/error
+│   │   ├── TopSpendingCard.tsx        # Current-month Recharts donut chart + ranked top-5 expense categories + /spending link
+│   │   ├── BudgetHealthCard.tsx       # Status summary badges + top-4 urgency-sorted budgets w/ clamped ARIA progress bars + /budgeting link
+│   │   ├── UpcomingEmisDashboardCard.tsx # Outstanding debt & monthly EMI totals + next 4 upcomingDues w/ getEmiDueStatus badges + /debt link
+│   │   └── RecentTransactionsCard.tsx # Latest 6 transactions w/ account/category metadata, transfer badges, signed amounts + /spending link
 │   ├── loans/
 │   │   ├── loans.types.ts             # LoanItem, CurrencyLoanSummary, UpcomingLoanDue, LoanSummaryResponse, CRUD payloads
 │   │   ├── loans.api.ts               # listLoans, getLoansSummary, createLoan, updateLoan, deleteLoan
@@ -88,7 +94,7 @@ src/
 └── pages/
     ├── LoginPage.tsx                  # /login (mobile-first dark card, validation, ApiError banner)
     ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
-    ├── DashboardPage.tsx              # /
+    ├── DashboardPage.tsx              # / (Unified overview: greeting, currency switcher, onboarding card, KPIs, Top Spending, Budget Health, EMIs, Recent Transactions, quick Add Transaction)
     ├── SpendingPage.tsx               # /spending (Monthly overview + Recharts breakdown, responsive filter bar, CRUD & transfer ledger)
     ├── BudgetingPage.tsx              # /budgeting (Month navigator, multi-currency budget KPIs, Overall & Category budget cards, CRUD dialogs)
     ├── DebtPage.tsx                   # /debt (Multi-currency debt KPIs, upcoming EMIs, loan cards w/ repayment progress, Show archived, CRUD dialogs)

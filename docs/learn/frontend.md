@@ -465,6 +465,56 @@ Likewise, `useAccounts.ts` mutations (`useCreateAccount`, `useUpdateAccount`, `u
 
 ---
 
+## 12. Parallel Independent Dashboard Widgets & Cross-Route Cache Reuse (FE-7)
+
+### Why Every Dashboard Widget Owns Its Own Query & Loading/Error State
+
+`DashboardPage.tsx` (`/`) aggregates data from **five** different backend domains at once: Accounts (`useAccountsSummary`), Monthly Cash Flow (`useMonthlySummary`), Budgets (`useBudgets` + `useBudgetsSummary`), Loans (`useLoansSummary`), and Recent Transactions (`useTransactions`).
+
+A common beginner mistake is blocking the whole page behind one giant loading check:
+
+```tsx
+// Anti-pattern: one slow or failing API call hides the entire dashboard
+if (accounts.isPending || monthly.isPending || budgets.isPending || loans.isPending) {
+  return <FullPageSpinner />;
+}
+```
+
+Instead, Fin-Folio composes `DashboardPage.tsx` from five independent widgets under `apps/web-app/src/features/dashboard/`:
+
+- `DashboardKpiStrip` (`useAccountsSummary()` + `useMonthlySummary(currentMonth)`)
+- `TopSpendingCard` (`useMonthlySummary(currentMonth)`)
+- `BudgetHealthCard` (`useBudgets(currentMonth, currency)` + `useBudgetsSummary(currentMonth, currency)`)
+- `UpcomingEmisDashboardCard` (`useLoansSummary()`)
+- `RecentTransactionsCard` (`useTransactions({ page: 1, limit: 6 })` + `useAccounts(true)` + `useCategoriesFlat()`)
+
+Each widget renders its own **loading skeleton**, **empty state**, and **Retry error banner**. If `/api/loans/summary` is slow or fails, your Net Worth, Top Spending chart, Budget Health, and Recent Transactions still appear immediately without interruption.
+
+### Automatic Request Deduplication & Cross-Route Cache Reuse
+
+You might notice that `useMonthlySummary(currentMonth)` is called in **three** places at the same time on `/` (`DashboardPage.tsx` to collect available currencies, `DashboardKpiStrip.tsx` for Income/Expenses/Net Savings, and `TopSpendingCard.tsx` for the Recharts donut chart).
+
+Does that fire 3 separate HTTP requests? **No!** Because all three pass the exact same TanStack Query key (`transactionKeys.monthlySummary(currentMonth)`), TanStack Query **deduplicates** them automatically:
+
+1. Only **one** `GET /api/transactions/summary/monthly?month=...` request is sent over the network.
+2. All three components subscribe to the same shared cache entry and update together when it resolves.
+3. Better yet, when you click **"View full spending"** (`/spending`) or **"Manage budgets"** (`/budgeting`) or **"View all loans"** (`/debt`) within `staleTime` (30 seconds), those pages reuse the **exact same query keys** (`accountKeys.summary()`, `transactionKeys.monthlySummary(...)`, `budgetKeys.list(...)`, `loanKeys.summary()`) — so the destination page renders **instantly from cache** with zero loading flash!
+
+### Derived State Without `useEffect` (Currency Switcher)
+
+In `DashboardPage.tsx`, the user can switch currencies when they hold accounts/budgets/loans in more than one currency (e.g., `INR` and `USD`). Rather than syncing `availableCurrencies[0]` into `useState` inside a `useEffect`, we keep only the user's explicit override (`manualCurrency`) in state and derive the active currency inline:
+
+```ts
+const selectedCurrency =
+  manualCurrency && availableCurrencies.includes(manualCurrency)
+    ? manualCurrency
+    : (availableCurrencies[0] ?? null);
+```
+
+This guarantees `selectedCurrency` is always valid on the very first render with zero extra render passes.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -543,9 +593,17 @@ Likewise, `useAccounts.ts` mutations (`useCreateAccount`, `useUpdateAccount`, `u
 
 > ECMAScript parses date-only ISO strings (`YYYY-MM-DD`) as **UTC midnight**, so formatting them in a local timezone west of UTC shifts them backward to the previous day, and subtracting local `Date` objects across a Daylight Saving Time transition yields 23-hour or 25-hour days. The safe pattern (used in Fin-Folio's `loan.utils.ts`) is to split `YYYY-MM-DD` into integer `year`, `month`, `day`, convert both the target date and the user's local today `(now.getFullYear(), now.getMonth(), now.getDate())` to UTC midnight via `Date.UTC(...)`, divide the difference by `86_400_000`, and format display dates with `Intl.DateTimeFormat(..., { timeZone: 'UTC' })`.
 
+**Q19: Why do we need to invalidate queries / cache in TanStack Query after a mutation instead of letting the cache sit?**
+
+> TanStack Query stores a snapshot of backend data in browser memory (considered fresh for `staleTime: 30_000`). When you create, edit, or delete something (e.g., logging a ₹5,000 Groceries expense via `POST /api/transactions`), PostgreSQL updates immediately, but the browser's cached copy still holds the old numbers. Without `queryClient.invalidateQueries(...)`, the new expense wouldn't appear, account balances wouldn't change, and budgets would still show old spent totals until a manual page refresh. Invalidation marks affected keys as **stale**, immediately refetches any queries currently on screen, and lazily refetches off-screen queries (like `/budgeting` or `/accounts`) the moment you navigate to them — keeping PostgreSQL + NestJS as the single source of truth.
+
+**Q20: On a multi-widget dashboard (like Fin-Folio's `DashboardPage`), why let each widget call its own TanStack Query hook instead of fetching everything at the page level, and doesn't that cause duplicate API requests?**
+
+> Letting each widget (`DashboardKpiStrip`, `TopSpendingCard`, `BudgetHealthCard`, `UpcomingEmisDashboardCard`, `RecentTransactionsCard`) call its own hook gives **fault isolation and progressive rendering**: each card has its own skeleton and Retry button, so one slow or failing endpoint never blocks or blanks out the rest of the dashboard. It does **not** cause duplicate HTTP requests because TanStack Query deduplicates concurrent subscribers sharing the same `queryKey` (for example, `DashboardPage`, `DashboardKpiStrip`, and `TopSpendingCard` all call `useMonthlySummary(currentMonth)` yet trigger only **one** `GET /api/transactions/summary/monthly` request) — and because `/spending`, `/budgeting`, `/accounts`, and `/debt` reuse those same query keys, navigating from the dashboard to any detail page renders instantly from cache.
+
 ---
 
-## Upcoming Topics (FE-7+)
+## Upcoming Topics (FE-8+)
 
 - **React 19 Rendering Model**: Reconciliation, keys, derived state vs `useEffect` pitfalls.
 - **Optimistic Updates vs. Refetch-on-Invalidate**: When to update UI before the server responds vs. waiting for atomic backend calculations (like budgets and loan repayment math).
