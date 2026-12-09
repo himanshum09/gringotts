@@ -1,6 +1,7 @@
-import { AlertCircle, Eye, EyeOff, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { type SyntheticEvent, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -84,9 +85,7 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center overflow-x-clip bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="w-full max-w-md min-w-0">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-primary to-accent-secondary shadow-lg shadow-primary/25">
-            <Sparkles className="size-6 text-white" />
-          </div>
+          <BrandLogo className="mb-3 size-12 shadow-lg shadow-primary/25" />
           <span className="text-lg font-semibold tracking-tight text-foreground">Fin-Folio</span>
           <span className="text-xs text-text-muted">Personal Finance Intelligence</span>
         </div>

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -175,9 +176,7 @@ export function AppShell() {
             <SheetContent side="left" className="gap-0 p-0">
               <SheetHeader className="border-b border-border px-4 py-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-accent-primary to-accent-secondary shadow-md shadow-primary/20">
-                    <Sparkles className="size-4 text-white" />
-                  </div>
+                  <BrandLogo className="size-8 shadow-md shadow-primary/20" />
                   <div className="leading-tight">
                     <SheetTitle>Fin-Folio</SheetTitle>
                     <SheetDescription className="text-[11px]">
@@ -257,9 +256,7 @@ export function AppShell() {
           </Sheet>
 
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent-primary to-accent-secondary shadow-lg shadow-primary/20 lg:size-9">
-              <Sparkles className="size-4 text-white" />
-            </div>
+            <BrandLogo className="size-8 shadow-lg shadow-primary/20 lg:size-9" />
             <div className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold tracking-tight text-foreground">
                 Fin-Folio
