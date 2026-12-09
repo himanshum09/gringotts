@@ -67,6 +67,8 @@ Core MVP 1.0 frontend pages (**FE-0 through FE-7**) are complete. Next up is the
 
 ## Change log (newest first)
 
+- 2026-12-09 — Deployed Core MVP 1.0 (Neon PostgreSQL 17 + Render NestJS backend at `https://fin-folio.onrender.com`): added `trust proxy` in `apps/core/src/app.setup.ts`, `"build:core"` script in root `package.json`, and `apps/web-app/vercel.json` (`/api/:path*` & `/health` rewrites to Render + SPA fallback) for same-origin `fin_folio_sid` cookies on Vercel
+
 - 2026-12-09 — Added custom Fin-Folio **Folded F + Spark** vector brand icon (`apps/web-app/public/favicon.svg` + reusable `BrandLogo` component in `apps/web-app/src/components/BrandLogo.tsx`) and wired it into `index.html` favicon, `AppShell` header & mobile drawer, `AuthLoadingScreen`, `LoginPage`, and `RegisterPage`
 
 - 2026-12-09 — Completed **FE-7: Dashboard Overview** in `apps/web-app`: built `src/features/dashboard/` (`DashboardKpiStrip.tsx`, `TopSpendingCard.tsx` w/ Recharts donut chart & top-5 legend, `BudgetHealthCard.tsx` w/ status badges, urgency sorting & accessible progress bars, `UpcomingEmisDashboardCard.tsx` w/ debt/EMI totals & `getEmiDueStatus` badges, `RecentTransactionsCard.tsx` mobile-first 6-row feed) with independent per-widget loading skeletons & error retries, and replaced `DashboardPage.tsx` with personalized greeting, multi-currency switcher pills, 3-step onboarding card (0 active accounts), and quick **Add transaction** modal; core MVP 1.0 frontend pages (FE-0 through FE-7) are now complete (`tsc -b`, `eslint`, and `vite build` passing with 0 errors/warnings)

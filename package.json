@@ -5,6 +5,7 @@
   "description": "Fin Folio - Personal Finance Management (monorepo)",
   "scripts": {
     "build": "turbo run build",
+    "build:core": "pnpm --filter @fin-folio/core... build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
