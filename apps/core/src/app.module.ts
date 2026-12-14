@@ -7,6 +7,7 @@ import { ClsModule } from 'nestjs-cls';
 import { AccountsModule } from './accounts/accounts.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AssistantModule } from './assistant/assistant.module';
 import { AuthModule } from './auth/auth.module';
 import { BudgetsModule } from './budgets/budgets.module';
 import { CategoriesModule } from './categories/categories.module';
@@ -50,6 +51,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     TransactionsModule,
     BudgetsModule,
     LoansModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [AppService],

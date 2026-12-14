@@ -21,5 +21,9 @@ export default () => {
       absoluteExpiryMinutes: env.SESSION_ABSOLUTE_EXPIRY_MINUTES,
       inactivityTimeoutMinutes: env.SESSION_INACTIVITY_TIMEOUT_MINUTES,
     },
+    ai: {
+      geminiApiKey: env.GEMINI_API_KEY,
+      geminiModel: env.GEMINI_MODEL,
+    },
   };
 };

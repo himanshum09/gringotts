@@ -601,6 +601,10 @@ This guarantees `selectedCurrency` is always valid on the very first render with
 
 > Letting each widget (`DashboardKpiStrip`, `TopSpendingCard`, `BudgetHealthCard`, `UpcomingEmisDashboardCard`, `RecentTransactionsCard`) call its own hook gives **fault isolation and progressive rendering**: each card has its own skeleton and Retry button, so one slow or failing endpoint never blocks or blanks out the rest of the dashboard. It does **not** cause duplicate HTTP requests because TanStack Query deduplicates concurrent subscribers sharing the same `queryKey` (for example, `DashboardPage`, `DashboardKpiStrip`, and `TopSpendingCard` all call `useMonthlySummary(currentMonth)` yet trigger only **one** `GET /api/transactions/summary/monthly` request) — and because `/spending`, `/budgeting`, `/accounts`, and `/debt` reuse those same query keys, navigating from the dashboard to any detail page renders instantly from cache.
 
+**Q21: In production, why does the browser call `https://fin-folio-self.vercel.app/api/...` even though the NestJS backend runs on `https://fin-folio.onrender.com`, and how does that work?**
+
+> This uses a **reverse proxy** configured via `"rewrites"` in `apps/web-app/vercel.json`. The React app (`apiFetch`) calls a relative path (`/api/accounts?includeInactive=true`), so the browser sends the request to Vercel (`fin-folio-self.vercel.app`). Vercel's edge server matches the rewrite rule `"/api/:path*"` → `"https://fin-folio.onrender.com/api/:path*"`, forwards the request (including query parameters, headers, and the `fin_folio_sid` cookie) to Render **server-to-server**, and streams Render's JSON response back to the browser. Unlike a redirect (`301`/`302`), the browser never sees `onrender.com` — it treats the API as **same-origin**, which avoids CORS preflight overhead and lets our `HttpOnly`, `SameSite=Lax`, `Secure` session cookie (`fin_folio_sid`) work reliably across Chrome, Firefox, and Safari/iOS without needing a custom domain. (In local dev, `vite.config.ts`'s `server.proxy` does the exact same job between `localhost:5173` and `localhost:3000`.)
+
 ---
 
 ## Upcoming Topics (FE-8+)

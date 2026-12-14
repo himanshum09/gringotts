@@ -26,6 +26,16 @@ export const envSchema = z
       .int()
       .positive()
       .default(60 * 24),
+
+    // AI Assistant (Google Gemini — optional; /api/assistant/chat returns 503 if unset)
+    GEMINI_API_KEY: z.preprocess(
+      val => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+      z.string().trim().min(1).optional(),
+    ),
+    GEMINI_MODEL: z.preprocess(
+      val => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+      z.string().trim().min(1).default('gemini-2.5-flash'),
+    ),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.SESSION_SECRET) {

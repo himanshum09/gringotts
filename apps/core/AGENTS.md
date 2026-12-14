@@ -16,7 +16,13 @@ apps/core/
 │   ├── app.controller.ts    # Root controller (health check)
 │   ├── app.service.ts       # Root service
 │   ├── auth/                # AuthModule (register/login/logout/me, SessionAuthGuard, @CurrentUser)
-│   ├── common/              # Shared pipes (ZodValidationPipe)
+│   ├── accounts/            # AccountsModule (CRUD, archive, multi-currency Net Worth summary)
+│   ├── categories/          # CategoriesModule (system + user tree/flat categories)
+│   ├── transactions/        # TransactionsModule (income/expense CRUD, transfers, monthly summary)
+│   ├── budgets/             # BudgetsModule (monthly overall & category budgets w/ roll-up)
+│   ├── loans/               # LoansModule (loan_details 1:1 extension, EMI summary)
+│   ├── assistant/           # AssistantModule (Google Gemini read-only Tool Use: /api/assistant/*)
+│   ├── common/              # Shared pipes (ZodValidationPipe), DB types, money utils
 │   └── config/
 │       ├── configuration.ts # NestJS ConfigModule loader — parses + validates env
 │       └── env.schema.ts    # Zod schema validating all required env variables
@@ -40,17 +46,19 @@ apps/core/
 All variables are validated at startup by `src/config/env.schema.ts` (Zod). The app will refuse
 to start if any required variable is missing or invalid.
 
-| Variable                             | Required  | Default                 | Description                                        |
-| ------------------------------------ | --------- | ----------------------- | -------------------------------------------------- |
-| `NODE_ENV`                           | yes       | —                       | `development` \| `test` \| `production`            |
-| `PORT`                               | no        | `3000`                  | HTTP port                                          |
-| `DATABASE_URL`                       | yes       | —                       | PostgreSQL connection string                       |
-| `LOG_LEVEL`                          | no        | `info`                  | `debug` \| `info` \| `warn` \| `error`             |
-| `CORS_ORIGIN`                        | no        | `http://localhost:5173` | Comma-separated CORS allowlist                     |
-| `SESSION_COOKIE_NAME`                | no        | `fin_folio_sid`         | HTTP-only session cookie name                      |
-| `SESSION_SECRET`                     | prod only | dev fallback            | HMAC secret (min 32 chars; required in production) |
-| `SESSION_ABSOLUTE_EXPIRY_MINUTES`    | no        | `10080` (7 days)        | Max session lifetime regardless of activity        |
-| `SESSION_INACTIVITY_TIMEOUT_MINUTES` | no        | `1440` (24 hours)       | Idle timeout window before session expires         |
+| Variable                             | Required  | Default                 | Description                                         |
+| ------------------------------------ | --------- | ----------------------- | --------------------------------------------------- |
+| `NODE_ENV`                           | yes       | —                       | `development` \| `test` \| `production`             |
+| `PORT`                               | no        | `3000`                  | HTTP port                                           |
+| `DATABASE_URL`                       | yes       | —                       | PostgreSQL connection string                        |
+| `LOG_LEVEL`                          | no        | `info`                  | `debug` \| `info` \| `warn` \| `error`              |
+| `CORS_ORIGIN`                        | no        | `http://localhost:5173` | Comma-separated CORS allowlist                      |
+| `SESSION_COOKIE_NAME`                | no        | `fin_folio_sid`         | HTTP-only session cookie name                       |
+| `SESSION_SECRET`                     | prod only | dev fallback            | HMAC secret (min 32 chars; required in production)  |
+| `SESSION_ABSOLUTE_EXPIRY_MINUTES`    | no        | `10080` (7 days)        | Max session lifetime regardless of activity         |
+| `SESSION_INACTIVITY_TIMEOUT_MINUTES` | no        | `1440` (24 hours)       | Idle timeout window before session expires          |
+| `GEMINI_API_KEY`                     | no        | —                       | Google Gemini API key (chat returns `503` if unset) |
+| `GEMINI_MODEL`                       | no        | `gemini-2.5-flash`      | Gemini model name used by `GeminiLlmProvider`       |
 
 Local development values live in `apps/core/.env.local` (gitignored, created by `pnpm run setup`):
 
