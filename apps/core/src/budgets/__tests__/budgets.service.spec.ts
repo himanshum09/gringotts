@@ -33,6 +33,8 @@ const BUDGET_OVERALL = toBudgetId('01950000-0000-7000-8000-000000000201');
 const BUDGET_FOOD = toBudgetId('01950000-0000-7000-8000-000000000202');
 const BUDGET_RENT = toBudgetId('01950000-0000-7000-8000-000000000203');
 const BUDGET_USD = toBudgetId('01950000-0000-7000-8000-000000000204');
+const BUDGET_WEDDING = toBudgetId('01950000-0000-7000-8000-000000000205');
+const BUDGET_TRIP = toBudgetId('01950000-0000-7000-8000-000000000206');
 
 const NOW = new Date('2026-12-07T10:00:00.000Z');
 
@@ -44,8 +46,33 @@ function makeBudget(overrides: Partial<BudgetRecord> = {}): BudgetRecord {
     categoryName: null,
     categoryIcon: null,
     categoryColor: null,
+    periodType: 'monthly',
+    name: null,
     month: '2026-12',
+    startDate: null,
+    endDate: null,
     amount: '1000.00',
+    currency: 'INR',
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+function makeCustomBudget(overrides: Partial<BudgetRecord> = {}): BudgetRecord {
+  return {
+    id: BUDGET_WEDDING,
+    userIdentityId: USER_A,
+    categoryId: CAT_FOOD,
+    categoryName: 'Food',
+    categoryIcon: '🍔',
+    categoryColor: '#FF6B6B',
+    periodType: 'custom',
+    name: 'Wedding',
+    month: null,
+    startDate: '2026-11-01',
+    endDate: '2027-01-31',
+    amount: '500000.00',
     currency: 'INR',
     createdAt: NOW,
     updatedAt: NOW,
@@ -73,6 +100,7 @@ function makeTxRow(overrides: Partial<MonthlyTransactionRow> = {}): MonthlyTrans
     amount: '100.00',
     currency: 'INR',
     type: 'debit',
+    date: '2026-12-10',
     categoryId: CAT_FOOD,
     categoryName: 'Food',
     categoryIcon: '🍔',
@@ -82,13 +110,14 @@ function makeTxRow(overrides: Partial<MonthlyTransactionRow> = {}): MonthlyTrans
 }
 
 describe('budgets.schemas', () => {
-  it('validates and normalizes createBudgetSchema', () => {
+  it('validates and normalizes createBudgetSchema for monthly budgets', () => {
     const parsed = createBudgetSchema.parse({
       month: '2026-12',
       amount: '5000.5',
       currency: 'inr',
     });
     expect(parsed).toEqual({
+      periodType: 'monthly',
       month: '2026-12',
       amount: '5000.50',
       currency: 'INR',
@@ -100,8 +129,88 @@ describe('budgets.schemas', () => {
       amount: '1200',
       currency: 'USD',
     });
+    expect(withCategory.periodType).toBe('monthly');
     expect(withCategory.categoryId).toBe(CAT_FOOD);
     expect(withCategory.amount).toBe('1200.00');
+  });
+
+  it('validates createBudgetSchema for custom/event budgets and enforces date/name rules', () => {
+    const parsed = createBudgetSchema.parse({
+      periodType: 'custom',
+      name: '  Wedding 2026  ',
+      categoryId: CAT_FOOD,
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+      amount: '500000',
+      currency: 'inr',
+    });
+    expect(parsed).toEqual({
+      periodType: 'custom',
+      name: 'Wedding 2026',
+      categoryId: CAT_FOOD,
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+      amount: '500000.00',
+      currency: 'INR',
+    });
+
+    // Reject endDate < startDate
+    expect(
+      createBudgetSchema.safeParse({
+        periodType: 'custom',
+        name: 'Goa Trip',
+        startDate: '2026-12-20',
+        endDate: '2026-12-10',
+        amount: '50000',
+        currency: 'INR',
+      }).success,
+    ).toBe(false);
+
+    // Reject missing name or month on custom
+    expect(
+      createBudgetSchema.safeParse({
+        periodType: 'custom',
+        name: '   ',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        amount: '50000',
+        currency: 'INR',
+      }).success,
+    ).toBe(false);
+    expect(
+      createBudgetSchema.safeParse({
+        periodType: 'custom',
+        name: 'Wedding',
+        month: '2026-12',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        amount: '50000',
+        currency: 'INR',
+      }).success,
+    ).toBe(false);
+
+    // Reject startDate/endDate/name on monthly
+    expect(
+      createBudgetSchema.safeParse({
+        periodType: 'monthly',
+        month: '2026-12',
+        name: 'Should Fail',
+        amount: '1000',
+        currency: 'INR',
+      }).success,
+    ).toBe(false);
+
+    // Reject invalid calendar date
+    expect(
+      createBudgetSchema.safeParse({
+        periodType: 'custom',
+        name: 'Leap Test',
+        startDate: '2026-02-30',
+        endDate: '2026-03-01',
+        amount: '1000',
+        currency: 'INR',
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects invalid month, non-positive amount, and bad currency in createBudgetSchema', () => {
@@ -122,16 +231,34 @@ describe('budgets.schemas', () => {
     ).toBe(false);
   });
 
-  it('enforces strict updateBudgetSchema allowing only amount', () => {
+  it('enforces strict updateBudgetSchema allowing amount, name, startDate, endDate', () => {
     expect(updateBudgetSchema.parse({ amount: '2500' })).toEqual({ amount: '2500.00' });
+    expect(
+      updateBudgetSchema.parse({
+        name: '  Updated Event  ',
+        startDate: '2026-11-01',
+        endDate: '2027-02-01',
+      }),
+    ).toEqual({
+      name: 'Updated Event',
+      startDate: '2026-11-01',
+      endDate: '2027-02-01',
+    });
+    expect(updateBudgetSchema.safeParse({}).success).toBe(false);
     expect(updateBudgetSchema.safeParse({ amount: '2500', month: '2026-11' }).success).toBe(false);
     expect(updateBudgetSchema.safeParse({ amount: '0.00' }).success).toBe(false);
+    expect(
+      updateBudgetSchema.safeParse({ startDate: '2026-12-20', endDate: '2026-12-10' }).success,
+    ).toBe(false);
   });
 
   it('validates listBudgetsQuerySchema and budgetIdParamSchema', () => {
-    expect(listBudgetsQuerySchema.parse({ month: '2026-05', currency: 'eur' })).toEqual({
+    expect(
+      listBudgetsQuerySchema.parse({ month: '2026-05', currency: 'eur', periodType: 'custom' }),
+    ).toEqual({
       month: '2026-05',
       currency: 'EUR',
+      periodType: 'custom',
     });
     expect(listBudgetsQuerySchema.parse({})).toEqual({});
     expect(budgetIdParamSchema.safeParse(BUDGET_OVERALL).success).toBe(true);
@@ -186,6 +313,7 @@ describe('BudgetsService', () => {
   let budgetsRepo: {
     transaction: jest.Mock;
     findByUserAndMonth: jest.Mock;
+    findCustomByUser: jest.Mock;
     findByIdAndUser: jest.Mock;
     create: jest.Mock;
     updateByIdAndUser: jest.Mock;
@@ -209,7 +337,8 @@ describe('BudgetsService', () => {
 
     budgetsRepo = {
       transaction: jest.fn(),
-      findByUserAndMonth: jest.fn(),
+      findByUserAndMonth: jest.fn().mockResolvedValue([]),
+      findCustomByUser: jest.fn().mockResolvedValue([]),
       findByIdAndUser: jest.fn(),
       create: jest.fn(),
       updateByIdAndUser: jest.fn(),
@@ -368,6 +497,7 @@ describe('BudgetsService', () => {
 
     await expect(
       service.create(USER_A, {
+        periodType: 'monthly',
         categoryId: CAT_OTHER_USER,
         month: '2026-12',
         amount: '500.00',
@@ -382,6 +512,7 @@ describe('BudgetsService', () => {
 
     await expect(
       service.create(USER_A, {
+        periodType: 'monthly',
         month: '2026-12',
         amount: '5000.00',
         currency: 'INR',
@@ -401,12 +532,18 @@ describe('BudgetsService', () => {
     await expect(service.remove(USER_A, BUDGET_OVERALL)).rejects.toThrow(NotFoundException);
   });
 
-  it('updates and deletes a budget when owned by user', async () => {
+  it('updates and deletes a monthly budget and rejects event-only fields on monthly budget', async () => {
+    const existingRecord = makeBudget({ amount: '1000.00' });
     const updatedRecord = makeBudget({ amount: '2000.00' });
+    budgetsRepo.findByIdAndUser.mockResolvedValue(existingRecord);
     budgetsRepo.updateByIdAndUser.mockResolvedValue(updatedRecord);
     transactionsRepo.findPostedNonTransferByMonth.mockResolvedValue([
-      makeTxRow({ amount: '500.00', type: 'debit', currency: 'INR' }),
+      makeTxRow({ amount: '500.00', type: 'debit', currency: 'INR', date: '2026-12-10' }),
     ]);
+
+    await expect(
+      service.update(USER_A, BUDGET_OVERALL, { name: 'Not allowed on monthly' }),
+    ).rejects.toThrow(BadRequestException);
 
     const updated = await service.update(USER_A, BUDGET_OVERALL, { amount: '2000.00' });
     expect(updated.limit).toBe('2000.00');
@@ -416,5 +553,147 @@ describe('BudgetsService', () => {
 
     budgetsRepo.deleteByIdAndUser.mockResolvedValue(updatedRecord);
     await expect(service.remove(USER_A, BUDGET_OVERALL)).resolves.toBeUndefined();
+  });
+
+  it('lists custom/event budgets with date-window filtering and subcategory roll-up in 1 DB query', async () => {
+    const weddingBudget = makeCustomBudget({
+      id: BUDGET_WEDDING,
+      name: 'Wedding',
+      categoryId: CAT_FOOD,
+      categoryName: 'Food',
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+      amount: '1000.00',
+    });
+    const tripBudget = makeCustomBudget({
+      id: BUDGET_TRIP,
+      name: 'Goa Trip',
+      categoryId: null,
+      categoryName: null,
+      categoryIcon: null,
+      categoryColor: null,
+      startDate: '2026-12-10',
+      endDate: '2026-12-20',
+      amount: '500.00',
+    });
+
+    budgetsRepo.findCustomByUser.mockResolvedValue([weddingBudget, tripBudget]);
+    categoriesRepo.findVisibleByUser.mockResolvedValue([
+      makeCategory({ id: CAT_FOOD, name: 'Food', parentCategoryId: null }),
+      makeCategory({ id: CAT_RESTAURANTS, name: 'Restaurants', parentCategoryId: CAT_FOOD }),
+      makeCategory({ id: CAT_RENT, name: 'Rent', parentCategoryId: null }),
+    ]);
+    transactionsRepo.findPostedNonTransferByMonth.mockResolvedValue([
+      // Inside wedding window (Nov 1 - Jan 31), subcategory of Food
+      makeTxRow({ amount: '300.00', date: '2026-11-15', categoryId: CAT_RESTAURANTS }),
+      // Inside both wedding & trip windows, Food
+      makeTxRow({ amount: '200.00', date: '2026-12-15', categoryId: CAT_FOOD }),
+      // Inside both windows, Rent (counts for overall tripBudget, NOT for Food weddingBudget)
+      makeTxRow({ amount: '150.00', date: '2026-12-16', categoryId: CAT_RENT }),
+      // Outside trip window, inside wedding window
+      makeTxRow({ amount: '400.00', date: '2027-01-20', categoryId: CAT_FOOD }),
+      // Outside all windows
+      makeTxRow({ amount: '999.00', date: '2027-02-05', categoryId: CAT_FOOD }),
+    ]);
+
+    const res = await service.list(USER_A, { periodType: 'custom' });
+
+    expect(res.month).toBeNull();
+    expect(res.budgets).toHaveLength(2);
+    // Single bounding query across all custom budgets
+    expect(transactionsRepo.findPostedNonTransferByMonth).toHaveBeenCalledTimes(1);
+    expect(transactionsRepo.findPostedNonTransferByMonth).toHaveBeenCalledWith(USER_A, {
+      fromDate: '2026-11-01',
+      toDate: '2027-01-31',
+      currency: undefined,
+    });
+
+    // Wedding: 300 (Nov 15, Restaurants) + 200 (Dec 15, Food) + 400 (Jan 20, Food) = 900 / 1000 (90% warning)
+    expect(res.budgets[0]).toMatchObject({
+      id: BUDGET_WEDDING,
+      periodType: 'custom',
+      name: 'Wedding',
+      month: null,
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+      spent: '900.00',
+      remaining: '100.00',
+      percentUsed: 90,
+      status: 'warning',
+    });
+
+    // Goa Trip (overall, Dec 10 - Dec 20): 200 + 150 = 350 / 500 (70% on_track)
+    expect(res.budgets[1]).toMatchObject({
+      id: BUDGET_TRIP,
+      periodType: 'custom',
+      name: 'Goa Trip',
+      spent: '350.00',
+      remaining: '150.00',
+      percentUsed: 70,
+      status: 'on_track',
+    });
+  });
+
+  it('includes eventBudgets in getSummary alongside monthly currencies', async () => {
+    const weddingBudget = makeCustomBudget({
+      id: BUDGET_WEDDING,
+      name: 'Wedding',
+      categoryId: null,
+      categoryName: null,
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+      amount: '1000.00',
+    });
+    budgetsRepo.findByUserAndMonth.mockResolvedValue([]);
+    budgetsRepo.findCustomByUser.mockResolvedValue([weddingBudget]);
+    transactionsRepo.findPostedNonTransferByMonth.mockResolvedValue([
+      makeTxRow({ amount: '250.00', date: '2026-11-20', categoryId: CAT_FOOD }),
+    ]);
+
+    const summary = await service.getSummary(USER_A, { month: '2026-12' });
+
+    expect(summary.month).toBe('2026-12');
+    expect(summary.currencies).toEqual([]);
+    expect(summary.eventBudgets).toHaveLength(1);
+    expect(summary.eventBudgets[0]).toMatchObject({
+      id: BUDGET_WEDDING,
+      name: 'Wedding',
+      spent: '250.00',
+      remaining: '750.00',
+      percentUsed: 25,
+      status: 'on_track',
+    });
+  });
+
+  it('updates custom budget name/dates/amount and rejects merged endDate < startDate', async () => {
+    const existingCustom = makeCustomBudget({
+      startDate: '2026-11-01',
+      endDate: '2027-01-31',
+    });
+    budgetsRepo.findByIdAndUser.mockResolvedValue(existingCustom);
+
+    // Merged endDate (2026-10-15) < existing startDate (2026-11-01) -> 400
+    await expect(service.update(USER_A, BUDGET_WEDDING, { endDate: '2026-10-15' })).rejects.toThrow(
+      BadRequestException,
+    );
+
+    const updatedCustom = makeCustomBudget({
+      name: 'Dream Wedding',
+      endDate: '2027-02-28',
+      amount: '600000.00',
+    });
+    budgetsRepo.updateByIdAndUser.mockResolvedValue(updatedCustom);
+    categoriesRepo.findVisibleByUser.mockResolvedValue([makeCategory({ id: CAT_FOOD })]);
+    transactionsRepo.findPostedNonTransferByMonth.mockResolvedValue([]);
+
+    const result = await service.update(USER_A, BUDGET_WEDDING, {
+      name: 'Dream Wedding',
+      endDate: '2027-02-28',
+      amount: '600000.00',
+    });
+
+    expect(result.name).toBe('Dream Wedding');
+    expect(result.endDate).toBe('2027-02-28');
+    expect(result.limit).toBe('600000.00');
   });
 });

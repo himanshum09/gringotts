@@ -1,4 +1,4 @@
-import type { BudgetId, TransactionCategoryId, UserId } from '@fin-folio/db';
+import type { BudgetId, BudgetPeriodType, TransactionCategoryId, UserId } from '@fin-folio/db';
 
 export type BudgetStatus = 'on_track' | 'warning' | 'exceeded';
 
@@ -9,7 +9,11 @@ export interface BudgetRecord {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
-  month: string;
+  periodType: BudgetPeriodType;
+  name: string | null;
+  month: string | null;
+  startDate: string | null;
+  endDate: string | null;
   amount: string;
   currency: string;
   createdAt: Date;
@@ -22,7 +26,11 @@ export interface BudgetProgressItem {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
-  month: string;
+  periodType: BudgetPeriodType;
+  name: string | null;
+  month: string | null;
+  startDate: string | null;
+  endDate: string | null;
   currency: string;
   limit: string;
   spent: string;
@@ -34,7 +42,7 @@ export interface BudgetProgressItem {
 }
 
 export interface ListBudgetsResponse {
-  month: string;
+  month: string | null;
   budgets: BudgetProgressItem[];
 }
 
@@ -52,4 +60,5 @@ export interface CurrencyBudgetSummary {
 export interface BudgetSummaryResponse {
   month: string;
   currencies: CurrencyBudgetSummary[];
+  eventBudgets: BudgetProgressItem[];
 }

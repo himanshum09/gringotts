@@ -11,6 +11,7 @@ import {
 import { formatMonthLabel } from '@/features/transactions/transaction.utils';
 import { ApiError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/format';
+import { formatDateRangeLabel } from './budget.utils';
 import type { BudgetProgressItem } from './budgets.types';
 import { useDeleteBudget } from './useBudgets';
 
@@ -46,10 +47,21 @@ export function DeleteBudgetDialog({ budget, open, onOpenChange }: DeleteBudgetD
         ? 'Could not delete this budget right now. Please try again.'
         : null;
 
-  const scopeLabel =
-    budget?.categoryId === null
+  const isCustom = budget?.periodType === 'custom';
+
+  const scopeLabel = isCustom
+    ? (budget.name ?? 'this event budget')
+    : budget?.categoryId === null
       ? 'Overall Monthly Budget'
       : (budget?.categoryName ?? 'this category budget');
+
+  const periodLabel = budget
+    ? isCustom
+      ? formatDateRangeLabel(budget.startDate, budget.endDate)
+      : budget.month
+        ? formatMonthLabel(budget.month)
+        : ''
+    : '';
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -63,22 +75,24 @@ export function DeleteBudgetDialog({ budget, open, onOpenChange }: DeleteBudgetD
                 of{' '}
                 <span className="font-medium text-foreground">
                   {formatCurrency(budget.limit, budget.currency)}
-                </span>{' '}
-                for{' '}
-                <span className="font-medium text-foreground">
-                  {formatMonthLabel(budget.month)}
                 </span>
+                {periodLabel ? (
+                  <>
+                    {' '}
+                    for <span className="font-medium text-foreground">{periodLabel}</span>
+                  </>
+                ) : null}
                 ?
               </>
             ) : (
-              'This monthly budget target will be permanently removed.'
+              'This budget target will be permanently removed.'
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="rounded-xl border border-border bg-secondary/45 px-3.5 py-3 text-xs text-muted-foreground">
-          Deleting a budget only removes this monthly target. Your existing transactions and account
-          balances will remain untouched.
+          Deleting a budget only removes this spending target. Your existing transactions and
+          account balances will remain untouched.
         </div>
 
         {serverError && (

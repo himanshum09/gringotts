@@ -55,13 +55,14 @@ src/
 │   │   ├── ProtectedRoute.tsx         # Guards private routes; redirects unauthenticated users to /login w/ from state
 │   │   └── PublicOnlyRoute.tsx        # Guards /login & /register; redirects signed-in users to from or /
 │   ├── budgets/
-│   │   ├── budgets.types.ts           # BudgetStatus, BudgetProgressItem, CurrencyBudgetSummary, BudgetsSummaryResponse, CRUD payloads
-│   │   ├── budgets.api.ts             # listBudgets, getBudgetsSummary, createBudget, updateBudget, deleteBudget
-│   │   ├── useBudgets.ts              # budgetKeys, useBudgets, useBudgetsSummary, create/update/delete mutations
+│   │   ├── budgets.types.ts           # BudgetPeriodType, BudgetStatus, BudgetProgressItem, BudgetsSummaryResponse (incl. eventBudgets), CRUD payloads
+│   │   ├── budgets.api.ts             # listBudgets, listEventBudgets, getBudgetsSummary, createBudget, updateBudget, deleteBudget
+│   │   ├── useBudgets.ts              # budgetKeys, useBudgets, useEventBudgets, useBudgetsSummary, create/update/delete mutations
+│   │   ├── budget.utils.ts            # Timezone-safe formatDateRangeLabel, formatIsoDateShort, getEventBudgetLifecycle (active/upcoming/ended)
 │   │   ├── BudgetSummaryCards.tsx     # Multi-currency KPI strip (Total Budgeted, Total Spent, Remaining/Over Budget, Health Breakdown)
-│   │   ├── BudgetCard.tsx             # Dark-theme card w/ status badge, accessible ARIA progress bar, spent/remaining, Edit/Delete
-│   │   ├── BudgetFormDialog.tsx       # Keyed Create/Edit budget Dialog (strict amount-only PATCH in edit mode, 409 conflict banner)
-│   │   └── DeleteBudgetDialog.tsx     # Confirmation Dialog explaining transactions remain untouched
+│   │   ├── BudgetCard.tsx             # Dark-theme card for monthly & event budgets (lifecycle badge, date range, ARIA progress bar, Edit/Delete)
+│   │   ├── BudgetFormDialog.tsx       # Keyed Create/Edit Dialog w/ Monthly vs Event/Multi-Month toggle, custom date-range editing & 409 banner
+│   │   └── DeleteBudgetDialog.tsx     # Confirmation Dialog for monthly & event budgets explaining transactions remain untouched
 │   ├── categories/
 │   │   ├── categories.types.ts        # Category, CategoryTreeNode, CategoryScope, Create/Update payloads
 │   │   ├── categories.api.ts          # listCategoriesTree, listCategoriesFlat, createCategory, updateCategory, deleteCategory
@@ -74,7 +75,7 @@ src/
 │   ├── dashboard/
 │   │   ├── DashboardKpiStrip.tsx      # 4-card KPI strip (Net Worth, Monthly Income, Monthly Expenses, Net Savings + Savings Rate) w/ independent loading/error
 │   │   ├── TopSpendingCard.tsx        # Current-month Recharts donut chart + ranked top-5 expense categories + /spending link
-│   │   ├── BudgetHealthCard.tsx       # Status summary badges + top-4 urgency-sorted budgets w/ clamped ARIA progress bars + /budgeting link
+│   │   ├── BudgetHealthCard.tsx       # Status summary badges + top-4 urgency-sorted monthly budgets & active event budgets w/ ARIA progress bars + /budgeting link
 │   │   ├── UpcomingEmisDashboardCard.tsx # Outstanding debt & monthly EMI totals + next 4 upcomingDues w/ getEmiDueStatus badges + /debt link
 │   │   └── RecentTransactionsCard.tsx # Latest 6 transactions w/ account/category metadata, transfer badges, signed amounts + /spending link
 │   ├── loans/
@@ -102,7 +103,7 @@ src/
     ├── RegisterPage.tsx               # /register (email, password 8–128 chars, confirm password check)
     ├── DashboardPage.tsx              # / (Unified overview: greeting, currency switcher, onboarding card, KPIs, Top Spending, Budget Health, EMIs, Recent Transactions, quick Add Transaction)
     ├── SpendingPage.tsx               # /spending (Monthly overview + Recharts breakdown, responsive filter bar, CRUD & transfer ledger)
-    ├── BudgetingPage.tsx              # /budgeting (Month navigator, multi-currency budget KPIs, Overall & Category budget cards, CRUD dialogs)
+    ├── BudgetingPage.tsx              # /budgeting (Month navigator, multi-currency KPIs, Overall/Category monthly cards, Event & Multi-Month section, CRUD dialogs)
     ├── DebtPage.tsx                   # /debt (Multi-currency debt KPIs, upcoming EMIs, loan cards w/ repayment progress, Show archived, CRUD dialogs)
     ├── AccountsPage.tsx               # /accounts (Net Worth summary, Assets vs Liabilities cards, create/edit/archive/restore)
     ├── CategoriesPage.tsx             # /categories (Summary stats, All/System/Custom scope filter, live search, recursive tree)

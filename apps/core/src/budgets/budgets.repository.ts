@@ -1,8 +1,9 @@
-import type { BudgetId, Db, TransactionCategoryId, UserId } from '@fin-folio/db';
+import type { BudgetId, BudgetPeriodType, Db, TransactionCategoryId, UserId } from '@fin-folio/db';
 import {
   and,
   asc,
   budget,
+  desc,
   eq,
   toBudgetId,
   toTransactionCategoryId,
@@ -17,13 +18,20 @@ import type { BudgetRecord } from './budgets.types';
 export interface CreateBudgetRecord {
   userIdentityId: UserId;
   categoryId: TransactionCategoryId | null;
-  month: string;
+  periodType: BudgetPeriodType;
+  name: string | null;
+  month: string | null;
+  startDate: string | null;
+  endDate: string | null;
   amount: string;
   currency: string;
 }
 
 export interface UpdateBudgetRecord {
-  amount: string;
+  amount?: string;
+  name?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 interface JoinedBudgetRow {
@@ -33,7 +41,11 @@ interface JoinedBudgetRow {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
-  month: string;
+  periodType: BudgetPeriodType;
+  name: string | null;
+  month: string | null;
+  startDate: string | null;
+  endDate: string | null;
   amount: string;
   currency: string;
   createdAt: Date;
@@ -48,7 +60,11 @@ function toBudgetRecord(row: JoinedBudgetRow): BudgetRecord {
     categoryName: row.categoryName,
     categoryIcon: row.categoryIcon,
     categoryColor: row.categoryColor,
+    periodType: row.periodType,
+    name: row.name,
     month: row.month,
+    startDate: row.startDate,
+    endDate: row.endDate,
     amount: row.amount,
     currency: row.currency,
     createdAt: row.createdAt,
@@ -63,7 +79,11 @@ const budgetSelectFields = {
   categoryName: transactionCategory.name,
   categoryIcon: transactionCategory.icon,
   categoryColor: transactionCategory.color,
+  periodType: budget.periodType,
+  name: budget.name,
   month: budget.month,
+  startDate: budget.startDate,
+  endDate: budget.endDate,
   amount: budget.amount,
   currency: budget.currency,
   createdAt: budget.createdAt,
@@ -84,7 +104,11 @@ export class BudgetsRepository {
     currency?: string,
     executor: DbExecutor = this.db,
   ): Promise<BudgetRecord[]> {
-    const conditions = [eq(budget.userIdentityId, userId), eq(budget.month, month)];
+    const conditions = [
+      eq(budget.userIdentityId, userId),
+      eq(budget.periodType, 'monthly'),
+      eq(budget.month, month),
+    ];
 
     if (currency !== undefined) {
       conditions.push(eq(budget.currency, currency));
@@ -96,6 +120,27 @@ export class BudgetsRepository {
       .leftJoin(transactionCategory, eq(budget.categoryId, transactionCategory.id))
       .where(and(...conditions))
       .orderBy(asc(budget.currency), asc(transactionCategory.name), asc(budget.id));
+
+    return rows.map(toBudgetRecord);
+  }
+
+  async findCustomByUser(
+    userId: UserId,
+    currency?: string,
+    executor: DbExecutor = this.db,
+  ): Promise<BudgetRecord[]> {
+    const conditions = [eq(budget.userIdentityId, userId), eq(budget.periodType, 'custom')];
+
+    if (currency !== undefined) {
+      conditions.push(eq(budget.currency, currency));
+    }
+
+    const rows = await executor
+      .select(budgetSelectFields)
+      .from(budget)
+      .leftJoin(transactionCategory, eq(budget.categoryId, transactionCategory.id))
+      .where(and(...conditions))
+      .orderBy(desc(budget.endDate), desc(budget.startDate), asc(budget.id));
 
     return rows.map(toBudgetRecord);
   }
@@ -121,7 +166,11 @@ export class BudgetsRepository {
       .values({
         userIdentityId: data.userIdentityId,
         categoryId: data.categoryId,
+        periodType: data.periodType,
+        name: data.name,
         month: data.month,
+        startDate: data.startDate,
+        endDate: data.endDate,
         amount: data.amount,
         currency: data.currency,
       })
@@ -149,9 +198,15 @@ export class BudgetsRepository {
     data: UpdateBudgetRecord,
     executor: DbExecutor = this.db,
   ): Promise<BudgetRecord | null> {
+    const updateValues: Partial<typeof budget.$inferInsert> = {};
+    if (data.amount !== undefined) updateValues.amount = data.amount;
+    if (data.name !== undefined) updateValues.name = data.name;
+    if (data.startDate !== undefined) updateValues.startDate = data.startDate;
+    if (data.endDate !== undefined) updateValues.endDate = data.endDate;
+
     const [updated] = await executor
       .update(budget)
-      .set({ amount: data.amount })
+      .set(updateValues)
       .where(and(eq(budget.id, id), eq(budget.userIdentityId, userId)))
       .returning();
 

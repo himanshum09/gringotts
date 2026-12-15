@@ -68,6 +68,7 @@ export interface MonthlyTransactionRow {
   amount: string;
   currency: string;
   type: TransactionType;
+  date: string;
   categoryId: TransactionCategoryId | null;
   categoryName: string | null;
   categoryIcon: string | null;

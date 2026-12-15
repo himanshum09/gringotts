@@ -19,7 +19,7 @@ apps/core/
 │   ├── accounts/            # AccountsModule (CRUD, archive, multi-currency Net Worth summary)
 │   ├── categories/          # CategoriesModule (system + user tree/flat categories)
 │   ├── transactions/        # TransactionsModule (income/expense CRUD, transfers, monthly summary)
-│   ├── budgets/             # BudgetsModule (monthly overall & category budgets w/ roll-up)
+│   ├── budgets/             # BudgetsModule (monthly & custom event/multi-month budgets w/ subcategory roll-up)
 │   ├── loans/               # LoansModule (loan_details 1:1 extension, EMI summary)
 │   ├── assistant/           # AssistantModule (Google Gemini read-only Tool Use: /api/assistant/*)
 │   ├── common/              # Shared pipes (ZodValidationPipe), DB types, money utils

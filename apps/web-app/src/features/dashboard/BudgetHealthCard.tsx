@@ -1,8 +1,9 @@
-import { AlertCircle, ArrowRight, Layers, PiggyBank, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarRange, Layers, PiggyBank, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatDateRangeLabel, getEventBudgetLifecycle } from '@/features/budgets/budget.utils';
 import type { BudgetProgressItem, BudgetStatus } from '@/features/budgets/budgets.types';
 import { useBudgets, useBudgetsSummary } from '@/features/budgets/useBudgets';
 import { formatMonthLabel } from '@/features/transactions/transaction.utils';
@@ -67,6 +68,14 @@ export function BudgetHealthCard({ currentMonth, selectedCurrency }: BudgetHealt
   const budgets = budgetsQuery.data?.budgets ?? [];
   const topBudgets = sortByUrgency(budgets).slice(0, 4);
   const remainingCount = Math.max(0, budgets.length - topBudgets.length);
+
+  const activeEventBudgets = sortByUrgency(
+    (summaryQuery.data?.eventBudgets ?? []).filter(
+      item => getEventBudgetLifecycle(item.startDate, item.endDate) !== 'ended',
+    ),
+  );
+  const topEventBudgets = activeEventBudgets.slice(0, 2);
+  const hasAnyBudgets = budgets.length > 0 || topEventBudgets.length > 0;
 
   const currencySummary =
     summaryQuery.data?.currencies.find(item => item.currency === selectedCurrency) ??
@@ -144,7 +153,7 @@ export function BudgetHealthCard({ currentMonth, selectedCurrency }: BudgetHealt
               <span>Retry</span>
             </Button>
           </div>
-        ) : budgets.length === 0 ? (
+        ) : !hasAnyBudgets ? (
           <div className="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-border bg-secondary/25 px-4 py-9 text-center">
             <div className="flex size-10 items-center justify-center rounded-xl bg-primary/12 text-primary">
               <PiggyBank className="size-5" />
@@ -159,95 +168,180 @@ export function BudgetHealthCard({ currentMonth, selectedCurrency }: BudgetHealt
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="positive" className="tabular-nums">
-                {onTrackCount} On track
-              </Badge>
-              <Badge variant="warning" className="tabular-nums">
-                {warningCount} Warning
-              </Badge>
-              <Badge variant="destructive" className="tabular-nums">
-                {exceededCount} Exceeded
-              </Badge>
-            </div>
+            {budgets.length > 0 && (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="positive" className="tabular-nums">
+                    {onTrackCount} On track
+                  </Badge>
+                  <Badge variant="warning" className="tabular-nums">
+                    {warningCount} Warning
+                  </Badge>
+                  <Badge variant="destructive" className="tabular-nums">
+                    {exceededCount} Exceeded
+                  </Badge>
+                </div>
 
-            <div className="flex flex-col gap-2.5">
-              {topBudgets.map(budget => {
-                const isOverall = budget.categoryId === null;
-                const title = isOverall
-                  ? 'Overall Monthly Budget'
-                  : (budget.categoryName ?? 'Category');
-                const style = STATUS_STYLE[budget.status];
-                const clampedPercent = Math.min(Math.max(budget.percentUsed, 0), 100);
-                const formattedPercent = `${budget.percentUsed.toFixed(0)}%`;
+                <div className="flex flex-col gap-2.5">
+                  {topBudgets.map(budget => {
+                    const isOverall = budget.categoryId === null;
+                    const title = isOverall
+                      ? 'Overall Monthly Budget'
+                      : (budget.categoryName ?? 'Category');
+                    const style = STATUS_STYLE[budget.status];
+                    const clampedPercent = Math.min(Math.max(budget.percentUsed, 0), 100);
+                    const formattedPercent = `${budget.percentUsed.toFixed(0)}%`;
 
-                return (
-                  <div
-                    key={budget.id}
-                    className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border/75 bg-secondary/35 px-3 py-2.5"
-                  >
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        {isOverall ? (
-                          <Layers className="size-3.5 shrink-0 text-primary" />
-                        ) : (
+                    return (
+                      <div
+                        key={budget.id}
+                        className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border/75 bg-secondary/35 px-3 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            {isOverall ? (
+                              <Layers className="size-3.5 shrink-0 text-primary" />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="size-2.5 shrink-0 rounded-full ring-1 ring-white/15"
+                                style={{ backgroundColor: budget.categoryColor ?? '#6366f1' }}
+                              />
+                            )}
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {title}
+                            </span>
+                          </div>
                           <span
-                            aria-hidden="true"
-                            className="size-2.5 shrink-0 rounded-full ring-1 ring-white/15"
-                            style={{ backgroundColor: budget.categoryColor ?? '#6366f1' }}
+                            className={cn(
+                              'shrink-0 text-xs font-semibold tabular-nums',
+                              style.textClassName,
+                            )}
+                          >
+                            {formattedPercent}
+                          </span>
+                        </div>
+
+                        <div
+                          role="progressbar"
+                          aria-label={`${title} budget progress`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={Math.round(clampedPercent)}
+                          aria-valuetext={`${budget.percentUsed.toFixed(1)}% used (${style.label})`}
+                          className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+                        >
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-[width] duration-300 ease-out',
+                              style.barClassName,
+                            )}
+                            style={{ width: `${String(clampedPercent)}%` }}
                           />
-                        )}
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {title}
+                        </div>
+
+                        <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                          <span className="truncate">
+                            <span className="font-medium text-foreground">
+                              {formatCurrency(budget.spent, budget.currency)}
+                            </span>{' '}
+                            / {formatCurrency(budget.limit, budget.currency)}
+                          </span>
+                          <span className="shrink-0">{style.label}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {remainingCount > 0 && (
+                    <p className="text-right text-xs text-muted-foreground">
+                      +{remainingCount} more {remainingCount === 1 ? 'budget' : 'budgets'} on
+                      Budgeting
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {topEventBudgets.length > 0 && (
+              <div className="flex flex-col gap-2 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    <CalendarRange className="size-3.5 text-primary" />
+                    <span>Event Budgets</span>
+                  </span>
+                  {activeEventBudgets.length > topEventBudgets.length && (
+                    <span className="text-[11px] text-muted-foreground">
+                      +{activeEventBudgets.length - topEventBudgets.length} more
+                    </span>
+                  )}
+                </div>
+
+                {topEventBudgets.map(budget => {
+                  const title = budget.name ?? 'Event Budget';
+                  const style = STATUS_STYLE[budget.status];
+                  const clampedPercent = Math.min(Math.max(budget.percentUsed, 0), 100);
+                  const formattedPercent = `${budget.percentUsed.toFixed(0)}%`;
+                  const rangeLabel = formatDateRangeLabel(budget.startDate, budget.endDate);
+
+                  return (
+                    <div
+                      key={budget.id}
+                      className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-primary/20 bg-secondary/35 px-3 py-2.5"
+                    >
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-foreground">
+                            {title}
+                          </span>
+                          {rangeLabel && (
+                            <span className="block truncate text-[11px] text-muted-foreground">
+                              {rangeLabel}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={cn(
+                            'shrink-0 text-xs font-semibold tabular-nums',
+                            style.textClassName,
+                          )}
+                        >
+                          {formattedPercent}
                         </span>
                       </div>
-                      <span
-                        className={cn(
-                          'shrink-0 text-xs font-semibold tabular-nums',
-                          style.textClassName,
-                        )}
-                      >
-                        {formattedPercent}
-                      </span>
-                    </div>
 
-                    <div
-                      role="progressbar"
-                      aria-label={`${title} budget progress`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={Math.round(clampedPercent)}
-                      aria-valuetext={`${budget.percentUsed.toFixed(1)}% used (${style.label})`}
-                      className="h-2 w-full overflow-hidden rounded-full bg-secondary"
-                    >
                       <div
-                        className={cn(
-                          'h-full rounded-full transition-[width] duration-300 ease-out',
-                          style.barClassName,
-                        )}
-                        style={{ width: `${String(clampedPercent)}%` }}
-                      />
-                    </div>
+                        role="progressbar"
+                        aria-label={`${title} event budget progress`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.round(clampedPercent)}
+                        aria-valuetext={`${budget.percentUsed.toFixed(1)}% used (${style.label})`}
+                        className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+                      >
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-[width] duration-300 ease-out',
+                            style.barClassName,
+                          )}
+                          style={{ width: `${String(clampedPercent)}%` }}
+                        />
+                      </div>
 
-                    <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                      <span className="truncate">
-                        <span className="font-medium text-foreground">
-                          {formatCurrency(budget.spent, budget.currency)}
-                        </span>{' '}
-                        / {formatCurrency(budget.limit, budget.currency)}
-                      </span>
-                      <span className="shrink-0">{style.label}</span>
+                      <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                        <span className="truncate">
+                          <span className="font-medium text-foreground">
+                            {formatCurrency(budget.spent, budget.currency)}
+                          </span>{' '}
+                          / {formatCurrency(budget.limit, budget.currency)}
+                        </span>
+                        <span className="shrink-0">{style.label}</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-
-              {remainingCount > 0 && (
-                <p className="text-right text-xs text-muted-foreground">
-                  +{remainingCount} more {remainingCount === 1 ? 'budget' : 'budgets'} on Budgeting
-                </p>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </CardContent>

@@ -4,6 +4,7 @@ import {
   deleteBudget,
   getBudgetsSummary,
   listBudgets,
+  listEventBudgets,
   updateBudget,
 } from './budgets.api';
 import type { CreateBudgetPayload, UpdateBudgetPayload } from './budgets.types';
@@ -12,6 +13,7 @@ export const budgetKeys = {
   all: ['budgets'] as const,
   list: (month: string, currency?: string) =>
     ['budgets', 'list', { month, currency: currency ?? null }] as const,
+  events: (currency?: string) => ['budgets', 'events', { currency: currency ?? null }] as const,
   summary: (month: string, currency?: string) =>
     ['budgets', 'summary', { month, currency: currency ?? null }] as const,
 };
@@ -20,6 +22,13 @@ export function useBudgets(month: string, currency?: string) {
   return useQuery({
     queryKey: budgetKeys.list(month, currency),
     queryFn: () => listBudgets(month, currency),
+  });
+}
+
+export function useEventBudgets(currency?: string) {
+  return useQuery({
+    queryKey: budgetKeys.events(currency),
+    queryFn: () => listEventBudgets(currency),
   });
 }
 

@@ -166,7 +166,7 @@ export class AssistantToolsService {
       {
         name: 'get_budget_status',
         description:
-          'Get the user monthly budget status (overall and category budgets), including limits, spent amounts, remaining amounts, percent used, and on_track/warning/exceeded health counts.',
+          'Get the user monthly budget status (overall and category budgets) AND custom/event multi-month budgets (e.g. Wedding, trips, renovations), including limits, spent amounts, remaining amounts, percent used, date ranges, and on_track/warning/exceeded health counts.',
         parameters: {
           type: 'object',
           properties: {
@@ -457,6 +457,19 @@ export class AssistantToolsService {
           percentUsed: item.percentUsed,
           status: item.status,
         })),
+      })),
+      eventBudgets: summary.eventBudgets.map(item => ({
+        name: item.name,
+        startDate: item.startDate,
+        endDate: item.endDate,
+        scope: item.categoryId === null ? 'overall' : 'category',
+        categoryName: item.categoryName ?? 'Overall',
+        currency: item.currency,
+        limit: formatMoneyWithCurrency(item.limit, item.currency),
+        spent: formatMoneyWithCurrency(item.spent, item.currency),
+        remaining: formatMoneyWithCurrency(item.remaining, item.currency),
+        percentUsed: item.percentUsed,
+        status: item.status,
       })),
     };
   }

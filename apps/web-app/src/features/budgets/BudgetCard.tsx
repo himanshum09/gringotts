@@ -1,9 +1,14 @@
-import { Layers, Pencil, Trash2 } from 'lucide-react';
+import { CalendarRange, Layers, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import {
+  type EventBudgetLifecycle,
+  formatDateRangeLabel,
+  getEventBudgetLifecycle,
+} from './budget.utils';
 import type { BudgetProgressItem, BudgetStatus } from './budgets.types';
 
 export interface BudgetCardProps {
@@ -42,15 +47,32 @@ const STATUS_META: Record<
   },
 };
 
+const LIFECYCLE_META: Record<
+  EventBudgetLifecycle,
+  { label: string; variant: 'default' | 'secondary' | 'outline' }
+> = {
+  active: { label: 'Active', variant: 'default' },
+  upcoming: { label: 'Upcoming', variant: 'secondary' },
+  ended: { label: 'Ended', variant: 'outline' },
+};
+
 export function BudgetCard({
   budget,
   hasSubcategories = false,
   onEdit,
   onDelete,
 }: BudgetCardProps) {
+  const isCustom = budget.periodType === 'custom';
   const isOverall = budget.categoryId === null;
-  const scopeTitle = isOverall ? 'Overall Monthly Budget' : (budget.categoryName ?? 'Category');
+  const scopeTitle = isCustom
+    ? (budget.name ?? 'Event Budget')
+    : isOverall
+      ? 'Overall Monthly Budget'
+      : (budget.categoryName ?? 'Category');
   const statusMeta = STATUS_META[budget.status];
+  const lifecycle = isCustom ? getEventBudgetLifecycle(budget.startDate, budget.endDate) : null;
+  const lifecycleMeta = lifecycle ? LIFECYCLE_META[lifecycle] : null;
+  const dateRangeLabel = isCustom ? formatDateRangeLabel(budget.startDate, budget.endDate) : null;
 
   const clampedPercent = Math.min(Math.max(budget.percentUsed, 0), 100);
   const formattedPercent = `${budget.percentUsed.toFixed(1)}%`;
@@ -62,14 +84,18 @@ export function BudgetCard({
     <Card
       className={cn(
         'gap-4 border-border bg-card/95 py-4 shadow-sm transition-colors hover:border-border-strong sm:py-5',
-        isOverall && 'border-primary/25',
+        (isOverall || isCustom) && 'border-primary/25',
       )}
     >
       <CardContent className="flex min-w-0 flex-col gap-4 px-4 sm:px-5">
         {/* Header: Scope + Status */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
-            {isOverall ? (
+            {isCustom ? (
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <CalendarRange className="size-4" />
+              </div>
+            ) : isOverall ? (
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                 <Layers className="size-4" />
               </div>
@@ -88,12 +114,27 @@ export function BudgetCard({
                 <h3 className="truncate text-sm font-semibold text-foreground sm:text-base">
                   {scopeTitle}
                 </h3>
-                {isOverall && <Badge variant="default">Overall</Badge>}
+                {lifecycleMeta && (
+                  <Badge variant={lifecycleMeta.variant} className="text-[11px]">
+                    {lifecycleMeta.label}
+                  </Badge>
+                )}
+                {!isCustom && isOverall && <Badge variant="default">Overall</Badge>}
+                {isCustom && (
+                  <Badge variant="outline" className="text-[11px]">
+                    {isOverall ? 'Overall' : (budget.categoryName ?? 'Category')}
+                  </Badge>
+                )}
                 <Badge variant="secondary" className="text-[11px]">
                   {budget.currency}
                 </Badge>
               </div>
-              {isOverall ? (
+              {isCustom ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {dateRangeLabel}
+                  {hasSubcategories ? ' · Includes subcategories' : ''}
+                </p>
+              ) : isOverall ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Tracks all posted expenses in {budget.currency}
                 </p>
@@ -113,7 +154,9 @@ export function BudgetCard({
         {/* Progress Bar */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="text-muted-foreground">Monthly progress</span>
+            <span className="text-muted-foreground">
+              {isCustom ? 'Event progress' : 'Monthly progress'}
+            </span>
             <span className={cn('font-semibold tabular-nums', statusMeta.percentTextClassName)}>
               {formattedPercent} used
             </span>

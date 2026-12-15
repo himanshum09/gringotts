@@ -21,6 +21,15 @@ export async function listBudgets(month: string, currency?: string): Promise<Lis
   return apiFetch<ListBudgetsResponse>(`/api/budgets?${query}`);
 }
 
+export async function listEventBudgets(currency?: string): Promise<ListBudgetsResponse> {
+  const params = new URLSearchParams();
+  params.set('periodType', 'custom');
+  if (currency && currency.trim().length > 0) {
+    params.set('currency', currency.trim().toUpperCase());
+  }
+  return apiFetch<ListBudgetsResponse>(`/api/budgets?${params.toString()}`);
+}
+
 export async function getBudgetsSummary(
   month: string,
   currency?: string,

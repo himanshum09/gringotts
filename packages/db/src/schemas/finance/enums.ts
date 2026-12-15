@@ -17,6 +17,9 @@ export const transactionStatusEnum = pgEnum('transaction_status', [
   'cancelled',
 ]);
 
+export const budgetPeriodTypeEnum = pgEnum('budget_period_type', ['monthly', 'custom']);
+
 export type FinancialAccountType = (typeof financialAccountTypeEnum.enumValues)[number];
 export type TransactionType = (typeof transactionTypeEnum.enumValues)[number];
 export type TransactionStatus = (typeof transactionStatusEnum.enumValues)[number];
+export type BudgetPeriodType = (typeof budgetPeriodTypeEnum.enumValues)[number];

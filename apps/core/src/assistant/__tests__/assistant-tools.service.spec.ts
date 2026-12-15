@@ -269,7 +269,7 @@ describe('AssistantToolsService', () => {
       });
     });
 
-    it('executes get_budget_status and formats amounts with currency', async () => {
+    it('executes get_budget_status and formats amounts with currency including eventBudgets', async () => {
       budgetsService.getSummary.mockResolvedValue({
         month: '2026-12',
         currencies: [
@@ -281,7 +281,11 @@ describe('AssistantToolsService', () => {
               categoryName: null,
               categoryIcon: null,
               categoryColor: null,
+              periodType: 'monthly',
+              name: null,
               month: '2026-12',
+              startDate: null,
+              endDate: null,
               currency: 'INR',
               limit: '50000.00',
               spent: '42000.00',
@@ -303,7 +307,11 @@ describe('AssistantToolsService', () => {
                 categoryName: null,
                 categoryIcon: null,
                 categoryColor: null,
+                periodType: 'monthly',
+                name: null,
                 month: '2026-12',
+                startDate: null,
+                endDate: null,
                 currency: 'INR',
                 limit: '50000.00',
                 spent: '42000.00',
@@ -314,6 +322,28 @@ describe('AssistantToolsService', () => {
                 updatedAt: NOW,
               },
             ],
+          },
+        ],
+        eventBudgets: [
+          {
+            id: 'b-event-1',
+            categoryId: CAT_FOOD,
+            categoryName: 'Wedding',
+            categoryIcon: null,
+            categoryColor: null,
+            periodType: 'custom',
+            name: 'Wedding 2026',
+            month: null,
+            startDate: '2026-11-01',
+            endDate: '2027-01-31',
+            currency: 'INR',
+            limit: '500000.00',
+            spent: '125000.00',
+            remaining: '375000.00',
+            percentUsed: 25,
+            status: 'on_track',
+            createdAt: NOW,
+            updatedAt: NOW,
           },
         ],
       });
@@ -333,6 +363,21 @@ describe('AssistantToolsService', () => {
               status: 'warning',
             },
             warningCount: 1,
+          },
+        ],
+        eventBudgets: [
+          {
+            name: 'Wedding 2026',
+            startDate: '2026-11-01',
+            endDate: '2027-01-31',
+            scope: 'category',
+            categoryName: 'Wedding',
+            currency: 'INR',
+            limit: '500000.00 INR',
+            spent: '125000.00 INR',
+            remaining: '375000.00 INR',
+            percentUsed: 25,
+            status: 'on_track',
           },
         ],
       });

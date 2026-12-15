@@ -60,6 +60,16 @@ function getMonthDateRange(month: string): { fromDate: string; toDate: string } 
   };
 }
 
+function getRecordDateWindow(record: BudgetRecord): { fromDate: string; toDate: string } {
+  if (record.periodType === 'custom' && record.startDate && record.endDate) {
+    return {
+      fromDate: record.startDate,
+      toDate: record.endDate,
+    };
+  }
+  return getMonthDateRange(record.month!);
+}
+
 export function computeBudgetStatus(spentCents: bigint, limitCents: bigint): BudgetStatus {
   if (spentCents > limitCents) {
     return 'exceeded';
@@ -90,7 +100,11 @@ export function computeBudgetProgress(
     categoryName: record.categoryName,
     categoryIcon: record.categoryIcon,
     categoryColor: record.categoryColor,
+    periodType: record.periodType,
+    name: record.name,
     month: record.month,
+    startDate: record.startDate,
+    endDate: record.endDate,
     currency: record.currency,
     limit: formatCentsToDecimal(limitCents),
     spent: formatCentsToDecimal(spentCents),
@@ -174,14 +188,50 @@ export class BudgetsService {
   }
 
   async list(userId: UserId, query: ListBudgetsQuery): Promise<ListBudgetsResponse> {
+    const periodType = query.periodType ?? 'monthly';
+
+    if (periodType === 'custom') {
+      const records = await this.budgetsRepository.findCustomByUser(userId, query.currency);
+      if (records.length === 0) {
+        return { month: null, budgets: [] };
+      }
+
+      const { progressItems } = await this.enrichWithProgress(userId, records, query.currency);
+      return { month: null, budgets: progressItems };
+    }
+
     const month = query.month ?? getCurrentUtcMonth();
+
+    if (periodType === 'all') {
+      const [monthlyRecords, customRecords] = await Promise.all([
+        this.budgetsRepository.findByUserAndMonth(userId, month, query.currency),
+        this.budgetsRepository.findCustomByUser(userId, query.currency),
+      ]);
+
+      const allRecords = [...monthlyRecords, ...customRecords];
+      if (allRecords.length === 0) {
+        return { month, budgets: [] };
+      }
+
+      const { progressItems } = await this.enrichWithProgress(userId, allRecords, query.currency);
+      const monthlyItems = sortBudgetItems(
+        progressItems.filter(item => item.periodType === 'monthly'),
+      );
+      const customItems = progressItems.filter(item => item.periodType === 'custom');
+
+      return {
+        month,
+        budgets: [...monthlyItems, ...customItems],
+      };
+    }
+
     const records = await this.budgetsRepository.findByUserAndMonth(userId, month, query.currency);
 
     if (records.length === 0) {
       return { month, budgets: [] };
     }
 
-    const { progressItems } = await this.enrichWithProgress(userId, month, records, query.currency);
+    const { progressItems } = await this.enrichWithProgress(userId, records, query.currency);
 
     return {
       month,
@@ -191,18 +241,27 @@ export class BudgetsService {
 
   async getSummary(userId: UserId, query: ListBudgetsQuery): Promise<BudgetSummaryResponse> {
     const month = query.month ?? getCurrentUtcMonth();
-    const records = await this.budgetsRepository.findByUserAndMonth(userId, month, query.currency);
+    const [monthlyRecords, customRecords] = await Promise.all([
+      this.budgetsRepository.findByUserAndMonth(userId, month, query.currency),
+      this.budgetsRepository.findCustomByUser(userId, query.currency),
+    ]);
 
-    if (records.length === 0) {
-      return { month, currencies: [] };
-    }
+    const [monthlyEnriched, customEnriched] = await Promise.all([
+      monthlyRecords.length > 0
+        ? this.enrichWithProgress(userId, monthlyRecords, query.currency)
+        : Promise.resolve({
+            progressItems: [] as BudgetProgressItem[],
+            totalSpentByCurrency: new Map<string, bigint>(),
+          }),
+      customRecords.length > 0
+        ? this.enrichWithProgress(userId, customRecords, query.currency)
+        : Promise.resolve({
+            progressItems: [] as BudgetProgressItem[],
+            totalSpentByCurrency: new Map<string, bigint>(),
+          }),
+    ]);
 
-    const { progressItems, totalSpentByCurrency } = await this.enrichWithProgress(
-      userId,
-      month,
-      records,
-      query.currency,
-    );
+    const { progressItems, totalSpentByCurrency } = monthlyEnriched;
 
     const byCurrency = new Map<string, BudgetProgressItem[]>();
     for (const item of progressItems) {
@@ -251,7 +310,11 @@ export class BudgetsService {
         };
       });
 
-    return { month, currencies };
+    return {
+      month,
+      currencies,
+      eventBudgets: customEnriched.progressItems,
+    };
   }
 
   async getById(userId: UserId, id: BudgetId): Promise<BudgetProgressItem> {
@@ -261,12 +324,7 @@ export class BudgetsService {
       throw new NotFoundException('Budget not found');
     }
 
-    const { progressItems } = await this.enrichWithProgress(
-      userId,
-      record.month,
-      [record],
-      record.currency,
-    );
+    const { progressItems } = await this.enrichWithProgress(userId, [record], record.currency);
 
     return progressItems[0]!;
   }
@@ -284,12 +342,18 @@ export class BudgetsService {
       }
     }
 
+    const periodType = input.periodType;
+
     let created: BudgetRecord;
     try {
       created = await this.budgetsRepository.create({
         userIdentityId: userId,
         categoryId,
-        month: input.month,
+        periodType,
+        name: periodType === 'custom' ? (input.name ?? null) : null,
+        month: periodType === 'monthly' ? (input.month ?? null) : null,
+        startDate: periodType === 'custom' ? (input.startDate ?? null) : null,
+        endDate: periodType === 'custom' ? (input.endDate ?? null) : null,
         amount: input.amount,
         currency: input.currency,
       });
@@ -303,17 +367,15 @@ export class BudgetsService {
     this.logger.info('Created budget', {
       userId,
       budgetId: created.id,
+      periodType: created.periodType,
       month: created.month,
+      startDate: created.startDate,
+      endDate: created.endDate,
       currency: created.currency,
       categoryId: created.categoryId,
     });
 
-    const { progressItems } = await this.enrichWithProgress(
-      userId,
-      created.month,
-      [created],
-      created.currency,
-    );
+    const { progressItems } = await this.enrichWithProgress(userId, [created], created.currency);
 
     return progressItems[0]!;
   }
@@ -323,8 +385,33 @@ export class BudgetsService {
     id: BudgetId,
     input: UpdateBudgetInput,
   ): Promise<BudgetProgressItem> {
+    const existing = await this.budgetsRepository.findByIdAndUser(id, userId);
+
+    if (!existing) {
+      throw new NotFoundException('Budget not found');
+    }
+
+    if (existing.periodType === 'monthly') {
+      if (
+        input.name !== undefined ||
+        input.startDate !== undefined ||
+        input.endDate !== undefined
+      ) {
+        throw new BadRequestException('Monthly budgets only support updating amount');
+      }
+    } else {
+      const nextStartDate = input.startDate ?? existing.startDate;
+      const nextEndDate = input.endDate ?? existing.endDate;
+      if (nextStartDate && nextEndDate && nextEndDate < nextStartDate) {
+        throw new BadRequestException('End date must be on or after start date');
+      }
+    }
+
     const updated = await this.budgetsRepository.updateByIdAndUser(id, userId, {
       amount: input.amount,
+      name: input.name,
+      startDate: input.startDate,
+      endDate: input.endDate,
     });
 
     if (!updated) {
@@ -337,12 +424,7 @@ export class BudgetsService {
       amount: updated.amount,
     });
 
-    const { progressItems } = await this.enrichWithProgress(
-      userId,
-      updated.month,
-      [updated],
-      updated.currency,
-    );
+    const { progressItems } = await this.enrichWithProgress(userId, [updated], updated.currency);
 
     return progressItems[0]!;
   }
@@ -362,20 +444,33 @@ export class BudgetsService {
 
   private async enrichWithProgress(
     userId: UserId,
-    month: string,
     records: BudgetRecord[],
     currency?: string,
   ): Promise<{
     progressItems: BudgetProgressItem[];
     totalSpentByCurrency: Map<string, bigint>;
   }> {
-    const { fromDate, toDate } = getMonthDateRange(month);
+    if (records.length === 0) {
+      return {
+        progressItems: [],
+        totalSpentByCurrency: new Map<string, bigint>(),
+      };
+    }
+
+    const windows = records.map(getRecordDateWindow);
+    let minFromDate = windows[0]!.fromDate;
+    let maxToDate = windows[0]!.toDate;
+    for (const win of windows) {
+      if (win.fromDate < minFromDate) minFromDate = win.fromDate;
+      if (win.toDate > maxToDate) maxToDate = win.toDate;
+    }
+
     const hasCategoryBudget = records.some(record => record.categoryId !== null);
 
     const [txRows, categories] = await Promise.all([
       this.transactionsRepository.findPostedNonTransferByMonth(userId, {
-        fromDate,
-        toDate,
+        fromDate: minFromDate,
+        toDate: maxToDate,
         currency,
       }),
       hasCategoryBudget
@@ -403,19 +498,31 @@ export class BudgetsService {
       debitByCurrency.set(row.currency, list);
     }
 
-    const progressItems = records.map(record => {
+    const progressItems = records.map((record, index) => {
+      const window = windows[index]!;
+      const currencyDebits = debitByCurrency.get(record.currency) ?? [];
+
       if (record.categoryId === null) {
-        const spentCents = totalSpentByCurrency.get(record.currency) ?? 0n;
+        let spentCents = 0n;
+        for (const row of currencyDebits) {
+          if (row.date >= window.fromDate && row.date <= window.toDate) {
+            spentCents += parseDecimalToCents(row.amount);
+          }
+        }
         return computeBudgetProgress(record, spentCents);
       }
 
       const allowedIds =
         descendantMap.get(record.categoryId) ?? new Set<TransactionCategoryId>([record.categoryId]);
-      const currencyDebits = debitByCurrency.get(record.currency) ?? [];
 
       let spentCents = 0n;
       for (const row of currencyDebits) {
-        if (row.categoryId !== null && allowedIds.has(row.categoryId)) {
+        if (
+          row.date >= window.fromDate &&
+          row.date <= window.toDate &&
+          row.categoryId !== null &&
+          allowedIds.has(row.categoryId)
+        ) {
           spentCents += parseDecimalToCents(row.amount);
         }
       }

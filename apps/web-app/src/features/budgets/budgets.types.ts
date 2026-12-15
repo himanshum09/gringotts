@@ -1,4 +1,5 @@
 export type BudgetStatus = 'on_track' | 'warning' | 'exceeded';
+export type BudgetPeriodType = 'monthly' | 'custom';
 
 export interface BudgetProgressItem {
   id: string;
@@ -6,7 +7,11 @@ export interface BudgetProgressItem {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
-  month: string;
+  periodType: BudgetPeriodType;
+  name: string | null;
+  month: string | null;
+  startDate: string | null;
+  endDate: string | null;
   currency: string;
   limit: string;
   spent: string;
@@ -18,7 +23,7 @@ export interface BudgetProgressItem {
 }
 
 export interface ListBudgetsResponse {
-  month: string;
+  month: string | null;
   budgets: BudgetProgressItem[];
 }
 
@@ -36,19 +41,34 @@ export interface CurrencyBudgetSummary {
 export interface BudgetsSummaryResponse {
   month: string;
   currencies: CurrencyBudgetSummary[];
+  eventBudgets: BudgetProgressItem[];
 }
 
 export interface BudgetResponse {
   budget: BudgetProgressItem;
 }
 
-export interface CreateBudgetPayload {
-  categoryId?: string | null;
-  month: string;
-  amount: string;
-  currency: string;
-}
+export type CreateBudgetPayload =
+  | {
+      periodType?: 'monthly';
+      categoryId?: string | null;
+      month: string;
+      amount: string;
+      currency: string;
+    }
+  | {
+      periodType: 'custom';
+      name: string;
+      categoryId?: string | null;
+      startDate: string;
+      endDate: string;
+      amount: string;
+      currency: string;
+    };
 
 export interface UpdateBudgetPayload {
-  amount: string;
+  amount?: string;
+  name?: string;
+  startDate?: string;
+  endDate?: string;
 }
