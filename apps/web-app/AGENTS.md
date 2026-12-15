@@ -41,6 +41,12 @@ src/
 │   │   ├── AccountCard.tsx            # Dark-theme account card w/ balance, credit limit, Edit/Archive/Restore actions
 │   │   ├── AccountFormDialog.tsx      # Accessible Dialog for Create & Edit account matching backend Zod rules
 │   │   └── ArchiveAccountDialog.tsx   # Soft-archive confirmation Dialog (isActive = false)
+│   ├── assistant/
+│   │   ├── types.ts                   # AssistantStatusResponse, AssistantToolUsage, AssistantChatRequest/Response, ChatMessage
+│   │   ├── api.ts                     # getAssistantStatus (GET /api/assistant/status), sendAssistantMessage (POST /api/assistant/chat)
+│   │   ├── hooks.ts                   # assistantKeys, useAssistantStatus, useAssistantChat, useAssistantConversation (optimistic bubbles + 12-msg history)
+│   │   └── components/
+│   │       └── AiAssistantPanel.tsx   # Mobile-first AI chat UI (status pill, setup banner, sample prompts, bold/bullet formatting, tool chips, auto-scroll)
 │   ├── auth/
 │   │   ├── auth.types.ts              # AuthUser, LoginRequest, RegisterRequest, AuthRedirectState
 │   │   ├── auth.api.ts                # getCurrentUser (401 -> null), login, register, logout via apiFetch

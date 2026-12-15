@@ -515,6 +515,67 @@ This guarantees `selectedCurrency` is always valid on the very first render with
 
 ---
 
+## 13. Live AI Chat UI: Lifted State, `useRef` Auto-Scroll & Bounded History (FE-8)
+
+### Lifting Conversation State Across Desktop Sidebar & Mobile `Sheet` (`AppShell.tsx`)
+
+In Fin-Folio, `<AiAssistantPanel />` is rendered in **two** places inside `AppShell.tsx`:
+
+1. Inside the collapsible desktop `<aside>` sidebar on `lg+` screens (`aiSidebarOpen`).
+2. Inside the slide-over `<Sheet>` drawer on `< lg` mobile screens (`mobileAiOpen`).
+
+If `messages` state lived _inside_ `AiAssistantPanel`, then collapsing the desktop sidebar (which unmounts `<aside>`) or closing the mobile `Sheet` drawer would wipe the entire chat thread!
+
+Instead, we **lift the hook one level up** into `AppShell.tsx`:
+
+```tsx
+const assistantConversation = useAssistantConversation();
+
+// Passed to both mobile Sheet and desktop sidebar:
+<AiAssistantPanel conversation={assistantConversation} variant="sheet" />
+<AiAssistantPanel conversation={assistantConversation} variant="sidebar" />
+```
+
+Because `AppShell` stays mounted as you navigate between `/`, `/spending`, `/budgeting`, and `/debt` — and while you toggle the sidebar or mobile drawer — your conversation stays intact until you click **Clear** or sign out (when `AppShell` unmounts).
+
+### Auto-Scrolling a Chat Thread with `useRef` + `scrollIntoView`
+
+Whenever the user sends a message or the assistant replies, the scrollable thread (`flex-1 min-h-0 overflow-y-auto`) should smoothly scroll to the bottom so the newest bubble is immediately visible.
+
+In `AiAssistantPanel.tsx`, we place an empty `<div ref={bottomRef} />` at the very end of the scrollable container and trigger `scrollIntoView` inside a `useEffect`:
+
+```tsx
+const bottomRef = useRef<HTMLDivElement | null>(null);
+
+useEffect(() => {
+  bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+}, [messages.length, isPending]);
+```
+
+- **Why `useRef` instead of `useState`?** `useRef` holds a direct reference to the real DOM element (`HTMLDivElement`) without causing a re-render.
+- **Why `h-full min-h-0` on the panel and `sticky top-16 h-[calc(100vh-4rem)]` on `<aside>`?** By default, flexbox children refuse to shrink smaller than their content (`min-height: auto`), which causes long chat threads to push the composer off the bottom of the screen. Setting `min-h-0` lets `flex-1 overflow-y-auto` scroll internally while keeping the header and input box pinned in place on both desktop and mobile (`h-dvh`).
+
+### Slicing Bounded `history` for Stateless LLM APIs (`useAssistantConversation`)
+
+Fin-Folio's `POST /api/assistant/chat` endpoint is **stateless** — PostgreSQL does not store chat turns in Milestone 1, so the backend only knows what happened earlier in the chat if the frontend sends previous turns in `history`.
+
+To stay within the backend's Zod validation rules (`chatRequestSchema` allows at most **12** history messages, each up to 4,000 characters) and avoid sending broken error banners back to Gemini, `useAssistantConversation` filters and slices `messages` before every request:
+
+```ts
+const history: AssistantHistoryItem[] = messages
+  .filter(msg => !msg.isError)
+  .slice(-12)
+  .map(msg => ({
+    role: msg.role,
+    content: msg.content.slice(0, 4000),
+  }));
+```
+
+- Only clean `user` and `assistant` turns are forwarded (`!msg.isError`).
+- `.slice(-12)` keeps the most recent 12 turns as a sliding window so long conversations never hit `400 Bad Request` or blow up the LLM's context window.
+
+---
+
 ## Interview Q&A
 
 **Q1: Why use `HttpOnly` cookies instead of storing a JWT in `localStorage`?**
@@ -604,6 +665,10 @@ This guarantees `selectedCurrency` is always valid on the very first render with
 **Q21: In production, why does the browser call `https://fin-folio-self.vercel.app/api/...` even though the NestJS backend runs on `https://fin-folio.onrender.com`, and how does that work?**
 
 > This uses a **reverse proxy** configured via `"rewrites"` in `apps/web-app/vercel.json`. The React app (`apiFetch`) calls a relative path (`/api/accounts?includeInactive=true`), so the browser sends the request to Vercel (`fin-folio-self.vercel.app`). Vercel's edge server matches the rewrite rule `"/api/:path*"` → `"https://fin-folio.onrender.com/api/:path*"`, forwards the request (including query parameters, headers, and the `fin_folio_sid` cookie) to Render **server-to-server**, and streams Render's JSON response back to the browser. Unlike a redirect (`301`/`302`), the browser never sees `onrender.com` — it treats the API as **same-origin**, which avoids CORS preflight overhead and lets our `HttpOnly`, `SameSite=Lax`, `Secure` session cookie (`fin_folio_sid`) work reliably across Chrome, Firefox, and Safari/iOS without needing a custom domain. (In local dev, `vite.config.ts`'s `server.proxy` does the exact same job between `localhost:5173` and `localhost:3000`.)
+
+**Q22: Why lift `useAssistantConversation()` into `AppShell` instead of calling it inside `AiAssistantPanel`, and why does a scrollable chat pane inside Flexbox need `min-h-0`?**
+
+> Lifting `useAssistantConversation()` into `AppShell` keeps the `messages` array alive in a shared parent that stays mounted when the user collapses the desktop sidebar, closes/reopens the mobile `Sheet` drawer, or navigates across routes. If state lived inside `AiAssistantPanel`, unmounting the drawer or sidebar would erase the conversation. For layout, Flexbox items default to `min-height: auto`, meaning a growing chat list expands the flex child instead of triggering `overflow-y-auto` and pushes the bottom composer off-screen. Adding `min-h-0` on the flex container and bounding the panel height (`h-[calc(100vh-4rem)]` on desktop, `h-dvh` on mobile `Sheet`) allows the message thread to scroll smoothly while keeping the header and input pinned.
 
 ---
 

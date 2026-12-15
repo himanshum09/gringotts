@@ -5,13 +5,11 @@ import {
   Landmark,
   LayoutDashboard,
   Loader2,
-  Lock,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   PieChart,
-  Send,
   Sparkles,
   Tags,
   Wallet,
@@ -38,6 +36,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { AiAssistantPanel } from '@/features/assistant/components/AiAssistantPanel';
+import { useAssistantConversation } from '@/features/assistant/hooks';
 import { useCurrentUser, useLogout } from '@/features/auth/useAuth';
 import { checkApiHealth } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
@@ -51,82 +51,12 @@ const NAV_ITEMS = [
   { to: '/categories', label: 'Categories', icon: Tags, end: false },
 ] as const;
 
-const SAMPLE_PROMPTS = [
-  'How much did I spend on food this month?',
-  'Am I on track with my monthly budgets?',
-  'What is my total net worth across accounts?',
-  'When is my next loan EMI due?',
-];
-
-function AiAssistantBody() {
-  return (
-    <>
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <div className="rounded-xl border border-border bg-secondary/70 p-3.5">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Your personal finance copilot will query your live accounts, spending trends, budgets,
-            and loan EMIs directly from Fin-Folio.
-          </p>
-          <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-md bg-background/80 px-2 py-1 text-[11px] font-medium text-text-muted">
-            <Lock className="size-3 text-primary" />
-            <span>Connects in FE-8 · AI Milestone 1</span>
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-            Sample Prompts
-          </p>
-          <div className="flex flex-col gap-2">
-            {SAMPLE_PROMPTS.map(prompt => (
-              <button
-                key={prompt}
-                type="button"
-                disabled
-                className="min-h-10 cursor-not-allowed rounded-lg border border-border bg-secondary/40 px-3 py-2 text-left text-xs text-muted-foreground opacity-80"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <Separator />
-
-      <div className="p-3.5">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-background/80 px-3 py-2 opacity-70">
-          <input
-            type="text"
-            disabled
-            placeholder="Ask about your finances..."
-            aria-label="AI Finance Assistant input (coming soon)"
-            className="w-full min-w-0 cursor-not-allowed bg-transparent text-xs text-foreground placeholder:text-text-muted focus:outline-none"
-          />
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            disabled
-            aria-label="Send message (coming soon)"
-            className="bg-primary/15 text-primary"
-          >
-            <Send className="size-3.5" />
-          </Button>
-        </div>
-        <p className="mt-2 text-center text-[11px] text-text-muted">
-          AI chat activates in FE-8 / AI Milestone 1
-        </p>
-      </div>
-    </>
-  );
-}
-
 export function AppShell() {
   const [aiSidebarOpen, setAiSidebarOpen] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [mobileAiOpen, setMobileAiOpen] = useState(false);
 
+  const assistantConversation = useAssistantConversation();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
 
@@ -312,24 +242,13 @@ export function AppShell() {
                 <span className="hidden sm:inline">AI Assistant</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="gap-0 p-0">
-              <SheetHeader className="border-b border-border px-4 py-3.5">
-                <div className="flex items-center gap-2">
-                  <div className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
-                    <Sparkles className="size-4" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <SheetTitle>AI Finance Assistant</SheetTitle>
-                    <Badge variant="default" className="px-2 py-0 text-[10px] uppercase">
-                      Preview
-                    </Badge>
-                  </div>
-                </div>
-                <SheetDescription className="sr-only">
-                  Fin-Folio AI Finance Assistant preview panel
-                </SheetDescription>
-              </SheetHeader>
-              <AiAssistantBody />
+            <SheetContent side="right" className="h-dvh gap-0 overflow-hidden p-0">
+              <SheetTitle className="sr-only">AI Finance Assistant</SheetTitle>
+              <SheetDescription className="sr-only">
+                Chat with the Fin-Folio AI Finance Assistant about your accounts, spending, budgets,
+                and loans
+              </SheetDescription>
+              <AiAssistantPanel conversation={assistantConversation} variant="sheet" />
             </SheetContent>
           </Sheet>
 
@@ -402,20 +321,8 @@ export function AppShell() {
 
       <div className="flex min-h-0 flex-1">
         {aiSidebarOpen && (
-          <aside className="hidden w-80 shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md lg:flex">
-            <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <div className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30">
-                  <Sparkles className="size-4" />
-                </div>
-                <h2 className="text-sm font-semibold text-foreground">AI Finance Assistant</h2>
-              </div>
-              <Badge variant="default" className="px-2 py-0.5 text-[10px] uppercase tracking-wide">
-                Preview
-              </Badge>
-            </div>
-
-            <AiAssistantBody />
+          <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-80 shrink-0 flex-col border-r border-border bg-card/75 backdrop-blur-md lg:flex">
+            <AiAssistantPanel conversation={assistantConversation} variant="sidebar" />
           </aside>
         )}
 
