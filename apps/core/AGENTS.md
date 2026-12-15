@@ -58,7 +58,7 @@ to start if any required variable is missing or invalid.
 | `SESSION_ABSOLUTE_EXPIRY_MINUTES`    | no        | `10080` (7 days)        | Max session lifetime regardless of activity         |
 | `SESSION_INACTIVITY_TIMEOUT_MINUTES` | no        | `1440` (24 hours)       | Idle timeout window before session expires          |
 | `GEMINI_API_KEY`                     | no        | —                       | Google Gemini API key (chat returns `503` if unset) |
-| `GEMINI_MODEL`                       | no        | `gemini-2.5-flash`      | Gemini model name used by `GeminiLlmProvider`       |
+| `GEMINI_MODEL`                       | no        | `gemini-3.5-flash-lite` | Gemini model name used by `GeminiLlmProvider`       |
 
 Local development values live in `apps/core/.env.local` (gitignored, created by `pnpm run setup`):
 

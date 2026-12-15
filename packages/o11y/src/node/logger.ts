@@ -19,6 +19,10 @@ import { getContext } from './context.js';
 export const createLogger = (config: O11yConfig): Logger => {
   return pino({
     level: config.logging?.level ?? 'info',
+    redact: {
+      paths: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+      censor: '[REDACTED]',
+    },
     base: {
       service: config.serviceName,
       environment: config.environment ?? process.env.NODE_ENV ?? 'development',

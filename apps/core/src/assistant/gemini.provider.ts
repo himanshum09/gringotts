@@ -138,7 +138,7 @@ export class GeminiLlmProvider implements LlmProvider {
 
   constructor(configService: ConfigService) {
     this.apiKey = configService.get<string>('ai.geminiApiKey');
-    this.modelName = configService.get<string>('ai.geminiModel') ?? 'gemini-2.5-flash';
+    this.modelName = configService.get<string>('ai.geminiModel') ?? 'gemini-3.5-flash-lite';
   }
 
   isConfigured(): boolean {
