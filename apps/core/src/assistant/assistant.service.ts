@@ -101,12 +101,11 @@ export class AssistantService {
           tools,
         });
       } catch (err: unknown) {
-        this.logger.error('LLM provider request failed', {
+        this.logger.error('LLM provider request failed', err, {
           userId,
           provider: this.llmProvider.providerName,
           model: this.llmProvider.modelName,
           round,
-          error: err instanceof Error ? err.message : String(err),
         });
         throw new BadGatewayException(
           'Unable to reach the AI provider right now. Please try again.',

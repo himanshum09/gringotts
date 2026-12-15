@@ -670,6 +670,10 @@ const history: AssistantHistoryItem[] = messages
 
 > Lifting `useAssistantConversation()` into `AppShell` keeps the `messages` array alive in a shared parent that stays mounted when the user collapses the desktop sidebar, closes/reopens the mobile `Sheet` drawer, or navigates across routes. If state lived inside `AiAssistantPanel`, unmounting the drawer or sidebar would erase the conversation. For layout, Flexbox items default to `min-height: auto`, meaning a growing chat list expands the flex child instead of triggering `overflow-y-auto` and pushes the bottom composer off-screen. Adding `min-h-0` on the flex container and bounding the panel height (`h-[calc(100vh-4rem)]` on desktop, `h-dvh` on mobile `Sheet`) allows the message thread to scroll smoothly while keeping the header and input pinned.
 
+**Q23: In `useAssistantConversation` (`hooks.ts`), what is `requestEpoch = epochRef.current` and what bug does it prevent?**
+
+> `epochRef` is a `useRef(0)` counter that tracks which "conversation generation" (epoch) is currently active. Whenever `sendMessage()` fires an HTTP request, it snapshots `const requestEpoch = epochRef.current` (say, `0`). If the user clicks **Clear** while Gemini is still thinking, `clearMessages()` increments `epochRef.current += 1` (now `1`) and empties `messages`. When the old HTTP request finishes 2 seconds later, `onSuccess` / `onError` checks `if (epochRef.current !== requestEpoch) return;` (`1 !== 0`) and **discards the stale reply** instead of popping a ghost answer from the deleted conversation into the freshly cleared chat. Using `useRef` (not `useState`) ensures the check reads the live mutable value immediately without triggering extra re-renders.
+
 ---
 
 ## Upcoming Topics (FE-8+)

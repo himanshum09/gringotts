@@ -91,8 +91,17 @@ function SignedAmount({ transaction }: { transaction: Transaction }) {
   );
 }
 
-function CategoryChip({ category }: { category?: Category }) {
+function CategoryChip({
+  category,
+  isTransfer = false,
+}: {
+  category?: Category;
+  isTransfer?: boolean;
+}) {
   if (!category) {
+    if (isTransfer) {
+      return <span className="text-xs text-text-muted">—</span>;
+    }
     return <span className="text-xs text-text-muted">Uncategorized</span>;
   }
 
@@ -250,7 +259,7 @@ export function TransactionList({
                       <span>Transfer</span>
                     </Badge>
                   )}
-                  <CategoryChip category={category} />
+                  {(!isTransfer || category) && <CategoryChip category={category} />}
                 </div>
 
                 <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-2.5">
@@ -346,7 +355,7 @@ export function TransactionList({
                       </span>
                     </td>
                     <td className="max-w-[11rem] px-4 py-3.5">
-                      <CategoryChip category={category} />
+                      <CategoryChip category={category} isTransfer={isTransfer} />
                     </td>
                     <td className="px-4 py-3.5">
                       <StatusBadge status={transaction.status} />
